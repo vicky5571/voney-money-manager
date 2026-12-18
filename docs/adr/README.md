@@ -23,3 +23,4 @@ Example: `0001-harden-increment-account-balance.md`
 | :--- | :--- | :--- | :--- |
 | [0001](./0001-harden-increment-account-balance.md) | 2026-12-18 | Harden `increment_account_balance` RPC & Remove Non-Atomic Fallback | Accepted & Implemented Locally (Migration `0011` pending remote deploy) |
 | [0002](./0002-hybrid-drizzle-architecture.md) | 2026-12-18 | Hybrid Drizzle ORM Architecture (`withAuthDb`) | Accepted & Implemented Locally (Vercel `DATABASE_URL` `:6543` + remote `db:migrate` pending deploy) |
+| [0003](./0003-offline-sync-store-testability.md) | 2026-12-18 | Zero-Dependency DI Seams, Offline/Store Bug Fixes & Gated RLS Test Execution | Accepted & Implemented Locally (Non-prod 2-user `test:rls` pending staging DB) |

@@ -80,11 +80,9 @@ src/
    - `src/components/recurring-bills-client.tsx` (596 lines)
    - `src/app/(main)/transactions/[id]/edit/page.tsx` (536 lines)
    - `src/components/financial-health-card.tsx` (520 lines)
-   - `src/lib/offline-sync.ts` (508 lines)
    - `src/components/budgets-client.tsx` (508 lines)
-   - `src/lib/store/use-app-store.ts` (463 lines)
    - `src/components/category-grid.tsx` (453 lines)
-   *(Extracted below 250 LOC limit: `src/app/actions/dashboard.ts` at 53 lines, `src/app/actions/budgets.ts` at 233 lines, `src/app/actions/accounts.ts` at 189 lines, `src/app/actions/recurring.ts` at 209 lines.)*
+   *(Extracted below 250 LOC limit: `src/app/actions/dashboard.ts` at 53 lines, `src/app/actions/budgets.ts` at 233 lines, `src/app/actions/accounts.ts` at 189 lines, `src/app/actions/recurring.ts` at 209 lines, `src/lib/offline-sync.ts` at 108 lines, `src/lib/store/use-app-store.ts` at 63 lines.)*
 
 ---
 
@@ -119,7 +117,7 @@ Strict boundary enforcement separates **Global Master Data** (unscoped system de
                      │
                      └── [Failure / Offline]
                               │
-                              ├── Retry with exponential backoff (Max 3 attempts)
+                              ├── Retain for next sync pass on transient error (Max 3 attempts; no immediate retry loop)
                               └── Move to Dead Letter Queue (`voney_offline_dead_letter_queue`)
 ```
 

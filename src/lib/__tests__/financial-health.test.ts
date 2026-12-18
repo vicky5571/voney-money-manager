@@ -1,14 +1,20 @@
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateFinancialHealth } from '../financial-health';
 
-// Run: npx tsx src/lib/__tests__/financial-health.test.ts
-function test(name: string, fn: () => void) {
-  try { fn(); console.log(`✓ ${name}`); } catch (e) { console.error(`✗ ${name}`, e); process.exitCode = 1; }
-}
-
 test('excellent score when savings 30% + under budget + runway 60d + no overdue', () => {
-  const now = new Date();
-  const r = calculateFinancialHealth({ income: 10000, expense: 7000, totalBalance: 30000, totalBudget: 8000, totalBudgetSpent: 5000, hasOverdueBills: false, month: now.getMonth() + 1, year: now.getFullYear() });
+  const ref = new Date('2026-12-15T05:00:00.000Z');
+  const r = calculateFinancialHealth({
+    income: 10000,
+    expense: 7000,
+    totalBalance: 30000,
+    totalBudget: 8000,
+    totalBudgetSpent: 5000,
+    hasOverdueBills: false,
+    month: 12,
+    year: 2026,
+    referenceDate: ref,
+  });
   assert.ok(r.score >= 70);
   assert.equal(r.isPastMonth, false);
 });
@@ -39,5 +45,3 @@ test('uses Asia/Jakarta calendar month across UTC midnight boundary', () => {
   assert.equal(jan.isPastMonth, false);
   assert.equal(jan.forecast.daysPassed, 1);
 });
-
-console.log('FinancialHealth tests done');

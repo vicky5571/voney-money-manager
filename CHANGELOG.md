@@ -6,6 +6,14 @@ Format: `[YYYY-MM-DD] <type>(<scope>): <description>` with Spec/Plan/Refs/Verifi
 
 ## [2026-12-18]
 
+- `refactor(offline,store,test)`: extract DI seams, fix offline/store bugs, migrate legacy tests, and gate destructive RLS tests (`ADR-0003`, Option B)
+  - Decomposed `src/lib/offline-sync.ts` (`508` -> `108 LOC`) into `src/lib/offline-sync/{types,queue-storage,sync-runner}.ts` (`<= 250 LOC`); fixed retry-burn loop via per-pass `attemptedTxIds`/`attemptedTrIds`, preserved corrupt JSON in `${key}_corrupt_backup`, switched fallback transfer IDs to `offline_tr_${generateUuid()}`, and checked `activeSyncPromise` before `isOnline()` in `syncOfflineQueue()`.
+  - Decomposed `src/lib/store/use-app-store.ts` (`463` -> `63 LOC`) into `src/lib/store/{store-types,optimistic-reducers,rehydrate-reducer}.ts` (`<= 250 LOC`); preserved `dashboardTotalBalance === null`, guarded `optimisticSettleTransaction` against double-settle, marked rehydrated items `affectsCache: false`, and shared `buildTransferCachePair`.
+  - Added deterministic `tsx --test` suites (`offline-sync-storage.test.ts` `6`, `offline-sync-runner.test.ts` `6`, `app-store.test.ts` `6`), migrated `auth-validation.test.ts` (`17`) and `financial-health.test.ts` (`5`, pinned `referenceDate`) to `node:test`, gated `rls.test.ts` Tests 2 & 3 behind `SUPABASE_ALLOW_DESTRUCTIVE_RLS_TESTS === '1'`, and added `test:rls:anon` & `test:rls` scripts in `package.json`.
+  - Registered all 8 new/slimmed modules in `scripts/drift-check.ts` (`hardFail: true`) and updated `docs/architecture-system-invariants.md` (god-file list + accurate non-backoff retry wording).
+  - Spec/ADR/Plan: `docs/adr/0003-offline-sync-store-testability.md` | `docs/superpowers/specs/2026-12-18-offline-sync-store-testability-design.md` | `docs/superpowers/plans/2026-12-18-offline-sync-store-testability.md` | `docs/handovers/2026-12-18-offline-sync-store-testability.md`
+  - Verification: `npm run drift:check` (`0` violations), `npm test` (`90` passed, `0` failed, `3` env-gated skipped in `rls.test.ts`), `npm run test:rls:anon` (`1` passed live), `npm run lint` (`0` errors), `npm run build:check` (`0` errors), `npm run build` (passed).
+
 - `feat(db,actions)`: implement Hybrid Drizzle ORM architecture (`ADR-0002`, Option 2 / Scope 3)
   - Configured Supavisor-safe pooling in `src/lib/db/pool-options.ts` and `src/lib/db/index.ts` (`prepare: false`, `max: 3`, `idle_timeout: 20`, `connect_timeout: 15`, lazy `getDb()` + non-prod HMR singleton) and added `src/lib/db/auth-db.ts` (`withAuthDb` setting transaction-local `authenticated` role + JWT claims for native RLS).
   - Extracted shared transfer/category/active-tx predicates (`src/lib/db/predicates.ts`) and unified monthly cashflow aggregator (`src/lib/db/monthly-summary.ts`).

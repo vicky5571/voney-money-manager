@@ -1,9 +1,11 @@
 /**
  * RLS & RPC isolation smoke tests — run against local or staging Supabase.
  * Requires NEXT_PUBLIC_SUPABASE_URL + NEXT_PUBLIC_SUPABASE_ANON_KEY
- * (plus SUPABASE_SERVICE_ROLE_KEY for automated 2-user isolation checks).
+ * (plus SUPABASE_SERVICE_ROLE_KEY and SUPABASE_ALLOW_DESTRUCTIVE_RLS_TESTS=1
+ * for automated non-prod 2-user isolation checks).
  *
- * Run: npx tsx --env-file=.env.local --test src/lib/__tests__/rls.test.ts
+ * Run safe anon check: npm run test:rls:anon
+ * Run full suite (non-prod only): npm run test:rls
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,6 +18,7 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const databaseUrl = process.env.DATABASE_URL;
+const allowDestructive = process.env.SUPABASE_ALLOW_DESTRUCTIVE_RLS_TESTS === '1';
 
 describe('Supabase RLS & increment_account_balance RPC isolation', () => {
   it(
@@ -64,8 +67,8 @@ describe('Supabase RLS & increment_account_balance RPC isolation', () => {
     'prevents User A from incrementing User B account balance via RPC',
     {
       skip:
-        !url || !anon || !serviceRoleKey
-          ? 'requires NEXT_PUBLIC_SUPABASE_URL, ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY'
+        !url || !anon || !serviceRoleKey || !allowDestructive
+          ? 'set SUPABASE_ALLOW_DESTRUCTIVE_RLS_TESTS=1 with non-prod SUPABASE_SERVICE_ROLE_KEY'
           : false,
     },
     async () => {
@@ -225,8 +228,8 @@ describe('Supabase RLS & increment_account_balance RPC isolation', () => {
     'enforces Supabase RLS inside Drizzle withAuthDb transactions',
     {
       skip:
-        !url || !anon || !serviceRoleKey || !databaseUrl
-          ? 'requires Supabase env vars and DATABASE_URL'
+        !url || !anon || !serviceRoleKey || !databaseUrl || !allowDestructive
+          ? 'set SUPABASE_ALLOW_DESTRUCTIVE_RLS_TESTS=1 with non-prod Supabase env vars and DATABASE_URL'
           : false,
     },
     async () => {

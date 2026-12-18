@@ -61,13 +61,10 @@ The two primary architectural/security issues—cross-tenant RPC tampering + non
   - `src/app/actions/budgets.ts` (`updateBudget`, `198`–`209`) omits `.is("deleted_at", null)`.
 - **Impact:** Hard deletes permanently destroy ledger/history rows (`deleteAccount` deletes transactions directly) while other paths use soft-delete semantics; `getRecurringBills` silently masks DB outages as "no bills" and could surface soft-deleted rows if any exist.
 
-### P1-3: Critical Test Gaps & Non-Standard Test Wrappers
+### P1-3: Critical Test Gaps & Non-Standard Test Wrappers *(Mostly Resolved — `ADR-0003`)*
 
-- **Evidence:**
-  - Zero unit test suites exist in `src/lib/__tests__/` for `src/lib/offline-sync.ts` (`508 LOC`) or `src/lib/store/use-app-store.ts` (`463 LOC`).
-  - `src/lib/__tests__/rls.test.ts` (`1`–`140`, total `279 LOC`): 3 live 2-user cross-tenant RPC / `withAuthDb` isolation tests skip when `SUPABASE_SERVICE_ROLE_KEY` is absent from `.env.local`.
-  - `src/lib/__tests__/auth-validation.test.ts` and `src/lib/__tests__/financial-health.test.ts` still use custom `test()` stdout wrappers instead of `node:test`.
-- **Impact:** Offline queue deduplication, dead-letter quarantine, optimistic store reconciliation, and real multi-tenant DB RLS enforcement lack verified CI/local runtime assertions.
+- **Status:** Offline-sync DI extraction + bug fixes (`offline-sync-storage.test.ts` `6` tests, `offline-sync-runner.test.ts` `6` tests), optimistic store reducer extraction + bug fixes (`app-store.test.ts` `6` tests), `node:test` migration (`auth-validation.test.ts` `17` cases, `financial-health.test.ts` `5` cases), and `SUPABASE_ALLOW_DESTRUCTIVE_RLS_TESTS=1` gating + `npm run test:rls:anon` (`1` passed live) are **implemented and verified locally**.
+- **Remaining:** Live 2-user cross-tenant `rls.test.ts` execution (`npm run test:rls` with `SUPABASE_ALLOW_DESTRUCTIVE_RLS_TESTS=1`) still awaits a dedicated non-production/staging Supabase target with `SUPABASE_SERVICE_ROLE_KEY`.
 
 ### P2-1: Client Optimistic Balance & Summary Float Arithmetic
 
@@ -92,7 +89,7 @@ Observed `wc -l` counts at `HEAD` (`1bd8b31`):
 | **Core Actions, State & Utils** | `src/lib/offline-sync.ts` (`508`), `src/lib/store/use-app-store.ts` (`463`), `src/app/actions/transactions.ts` (`444`), `src/lib/utils.ts` (`353`), `src/lib/financial-health.ts` (`268`) |
 | **Oversized Test Files** | `src/lib/__tests__/rls.test.ts` (`279`), `src/lib/__tests__/ledger-rpcs.test.ts` (`265`) |
 
-- **Note:** Currently `drift:check` warns without failing; new modules/splits must stay `<= 250 LOC` via the Strangler Pattern.
+- **Note:** Currently `drift:check` warns without failing; new modules/splits must stay `<= 250 LOC` via the Strangler Pattern. *(Update `ADR-0003`: `src/lib/offline-sync.ts` is now `108 LOC` and `src/lib/store/use-app-store.ts` is `63 LOC`, leaving `24` files `> 250 LOC`.)*
 
 ### P2-4: Stale Stack & Migration Documentation in `README.md`
 

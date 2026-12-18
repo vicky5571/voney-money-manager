@@ -13,6 +13,8 @@
     "test": "tsx --test",
     "test:fast": "tsx --test",
     "test:smoke": "tsx --test src/lib/__tests__/utils.test.ts",
+    "test:rls:anon": "tsx --env-file=.env.local --test --test-name-pattern=\"blocks unauthenticated anon\" src/lib/__tests__/rls.test.ts",
+    "test:rls": "tsx --env-file=.env.local --test src/lib/__tests__/rls.test.ts",
     "db:migrate": "tsx --env-file=.env.local scripts/migrate.ts",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
     "db:seed-demo": "tsx --env-file=.env.local scripts/seed-demo.ts",

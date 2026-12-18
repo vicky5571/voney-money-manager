@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   changePasswordSchema,
@@ -6,16 +7,6 @@ import {
   resetPasswordSchema,
   canUnlinkProvider,
 } from "../validations/auth";
-
-function test(name: string, fn: () => void) {
-  try {
-    fn();
-    console.log(`✓ ${name}`);
-  } catch (e) {
-    console.error(`✗ ${name}`, e);
-    process.exitCode = 1;
-  }
-}
 
 // 1. Change Password Schema Tests
 test("changePasswordSchema succeeds with valid inputs", () => {
@@ -181,5 +172,3 @@ test("canUnlinkProvider allows unlinking when user has no password but another p
   });
   assert.equal(result.allowed, true);
 });
-
-console.log("Auth validation tests completed successfully!");
