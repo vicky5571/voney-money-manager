@@ -125,5 +125,4 @@ ehthumbs.db
 
 # AI Agents & Local Assistants Caches
 .kiro/
-.serena/cache/
-.serena/project.local.yml
+.serena/

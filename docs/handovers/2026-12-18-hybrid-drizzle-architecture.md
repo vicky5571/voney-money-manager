@@ -202,7 +202,6 @@ Runs `supabase.from("budgets").select(...)` without `.is("deleted_at", null)` an
 - **`scripts/migrate.ts` & `drizzle.config.ts` (`npm run db:push`):** Keep SQL migrations authoritative; never run `drizzle-kit push` against Supabase (conflicts with RLS, triggers, and RPCs).
 - **`src/components/*` & `src/lib/store/use-app-store.ts`:** Out of scope; Server Action return shapes stay backward-compatible with UI props.
 - **`src/lib/accounts/adjust-balance.ts`:** Retain or remove ONLY if you confirm zero external callers; currently unused once `createTransaction`, `settleTransaction`, and `deleteTransaction` use Drizzle `tx` (keep intact in Task 3 unless explicitly retired in Task 5 after verifying grep).
-- **`.serena/project.yml`:** Pre-existing local Serena config edit; do not include in feature commits.
 
 ---
 

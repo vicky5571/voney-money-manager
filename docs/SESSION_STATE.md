@@ -8,8 +8,7 @@
 
 **Date:** 2026-12-18  
 **Active Branch:** `vicky`  
-**Deployment Status:** **CODE & LOCAL TESTS COMPLETE; VERIFIED LOCALLY — VERCEL `DATABASE_URL` (`:6543`) & REMOTE MIGRATIONS `0011` / `0012` PENDING DEPLOY**  
-**Working Tree Note:** `.serena/project.yml` is a pre-existing local Serena config edit excluded from feature commits.
+**Deployment Status:** **CODE & LOCAL TESTS COMPLETE; VERIFIED LOCALLY — VERCEL `DATABASE_URL` (`:6543`) & REMOTE MIGRATIONS `0011` / `0012` PENDING DEPLOY**
 
 ---
 
