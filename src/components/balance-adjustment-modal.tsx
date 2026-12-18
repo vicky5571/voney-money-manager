@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useEffect } from "react";
+import { useState, useTransition } from "react";
 import {
   X,
   SlidersHorizontal,
@@ -10,7 +10,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { adjustAccountBalance } from "@/app/actions/accounts";
-import { getOfflineQueueCount } from "@/lib/offline-sync";
+import { useOfflineQueueCount } from "@/lib/hooks/use-offline-queue-count";
 import { formatCurrency, cn } from "@/lib/utils";
 import type { AccountData } from "@/components/accounts-client";
 
@@ -37,12 +37,8 @@ function BalanceAdjustmentContent({
   );
   const [noteInput, setNoteInput] = useState("");
   const [error, setError] = useState("");
-  const [offlineCount, setOfflineCount] = useState<number>(0);
+  const offlineCount = useOfflineQueueCount();
   const [isPending, startTransition] = useTransition();
-
-  useEffect(() => {
-    setOfflineCount(getOfflineQueueCount());
-  }, []);
 
   const currentBalance = account.balance;
   const parsedNewBalance = parseFloat(newBalanceInput);

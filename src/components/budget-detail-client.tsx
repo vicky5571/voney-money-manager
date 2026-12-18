@@ -54,7 +54,7 @@ export function BudgetDetailClient({ budget, categories }: BudgetDetailClientPro
       setEditError('Please fill in all fields.');
       return;
     }
-    if (new Date(editData.endDate) < new Date(editData.startDate)) {
+    if (editData.endDate < editData.startDate) {
       setEditError('End date must be on or after start date.');
       return;
     }

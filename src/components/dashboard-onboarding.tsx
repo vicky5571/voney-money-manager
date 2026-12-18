@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Check, CircleDollarSign, Landmark, PiggyBank } from 'lucide-react';
 
 /**
@@ -27,18 +28,10 @@ const steps = [
   { key: 'budget', title: 'Set budget', detail: 'Plan spending by category.', href: '/budgets', Icon: PiggyBank },
 ] as const;
 
-export function DashboardOnboarding({ hasAccount, hasTransaction, hasBudget }: DashboardOnboardingProps) {
-  const [devOverride, setDevOverride] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const onboardingParam = params.get('onboarding') || params.get('preview_onboarding');
-      if (onboardingParam) {
-        setDevOverride(onboardingParam.toLowerCase());
-      }
-    }
-  }, []);
+function DashboardOnboardingContent({ hasAccount, hasTransaction, hasBudget }: DashboardOnboardingProps) {
+  const searchParams = useSearchParams();
+  const onboardingParam = searchParams.get('onboarding') || searchParams.get('preview_onboarding');
+  const devOverride = onboardingParam ? onboardingParam.toLowerCase() : null;
 
   let accountDone = hasAccount;
   let transactionDone = hasTransaction;
@@ -105,5 +98,13 @@ export function DashboardOnboarding({ hasAccount, hasTransaction, hasBudget }: D
         })}
       </div>
     </section>
+  );
+}
+
+export function DashboardOnboarding(props: DashboardOnboardingProps) {
+  return (
+    <Suspense fallback={null}>
+      <DashboardOnboardingContent {...props} />
+    </Suspense>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import {
   Sparkles,
   TrendingUp,
@@ -26,34 +26,54 @@ interface FinancialHealthCardProps {
 }
 
 const PRESET_TARGETS = [10, 15, 20, 25, 30, 40, 50];
+const DEFAULT_TARGET_PCT = 20;
+const SAVINGS_TARGET_STORAGE_KEY = 'voney_savings_target_pct';
+const SAVINGS_TARGET_EVENT = 'voney:savings-target-updated';
+
+function subscribeSavedTargetPct(callback: () => void): () => void {
+  window.addEventListener('storage', callback);
+  window.addEventListener(SAVINGS_TARGET_EVENT, callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener(SAVINGS_TARGET_EVENT, callback);
+  };
+}
+
+function getSavedTargetPctSnapshot(): number {
+  try {
+    const saved = localStorage.getItem(SAVINGS_TARGET_STORAGE_KEY);
+    if (saved) {
+      const parsed = parseInt(saved, 10);
+      if (!isNaN(parsed) && parsed >= 1 && parsed <= 95) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore localStorage errors
+  }
+  return DEFAULT_TARGET_PCT;
+}
+
+function getSavedTargetPctServerSnapshot(): number {
+  return DEFAULT_TARGET_PCT;
+}
 
 export function FinancialHealthCard({ health, income }: FinancialHealthCardProps) {
   const [showDetail, setShowDetail] = useState(false);
   const [showTargetModal, setShowTargetModal] = useState(false);
-  const [targetPct, setTargetPct] = useState<number>(20);
-  const [tempTargetPct, setTempTargetPct] = useState<number>(targetPct);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('voney_savings_target_pct');
-      if (saved) {
-        const parsed = parseInt(saved, 10);
-        if (!isNaN(parsed) && parsed >= 1 && parsed <= 95) {
-          setTargetPct(parsed);
-          setTempTargetPct(parsed);
-        }
-      }
-    } catch {
-      // Ignore
-    }
-  }, []);
+  const targetPct = useSyncExternalStore(
+    subscribeSavedTargetPct,
+    getSavedTargetPctSnapshot,
+    getSavedTargetPctServerSnapshot,
+  );
+  const [tempTargetPct, setTempTargetPct] = useState<number>(DEFAULT_TARGET_PCT);
 
   const handleSaveTarget = (pct: number) => {
     const validPct = Math.min(95, Math.max(1, pct));
-    setTargetPct(validPct);
     setShowTargetModal(false);
     try {
-      localStorage.setItem('voney_savings_target_pct', String(validPct));
+      localStorage.setItem(SAVINGS_TARGET_STORAGE_KEY, String(validPct));
+      window.dispatchEvent(new Event(SAVINGS_TARGET_EVENT));
     } catch {
       // Ignore localStorage errors
     }

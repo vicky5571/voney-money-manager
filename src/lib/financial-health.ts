@@ -1,4 +1,8 @@
-import { formatCurrency } from '@/lib/utils';
+import {
+  formatCurrency,
+  getDaysInCalendarMonth,
+  getJakartaDateParts,
+} from '@/lib/utils';
 
 export interface FinancialHealthResult {
   score: number; // 0 - 100
@@ -37,6 +41,7 @@ export function calculateFinancialHealth({
   hasOverdueBills = false,
   month,
   year,
+  referenceDate,
 }: {
   income: number;
   expense: number;
@@ -46,11 +51,13 @@ export function calculateFinancialHealth({
   hasOverdueBills?: boolean;
   month?: number;
   year?: number;
+  referenceDate?: Date;
 }): FinancialHealthResult {
-  const now = new Date();
-  const currentActualYear = now.getFullYear();
-  const currentActualMonth = now.getMonth() + 1; // 1-12
-  const currentActualDay = now.getDate();
+  const {
+    year: currentActualYear,
+    month: currentActualMonth,
+    day: currentActualDay,
+  } = getJakartaDateParts(referenceDate);
 
   const targetYear = year ?? currentActualYear;
   const targetMonth = month ?? currentActualMonth;
@@ -61,7 +68,7 @@ export function calculateFinancialHealth({
   const isCurrentMonth =
     targetYear === currentActualYear && targetMonth === currentActualMonth;
 
-  const totalDaysInMonth = new Date(targetYear, targetMonth, 0).getDate();
+  const totalDaysInMonth = getDaysInCalendarMonth(targetYear, targetMonth);
   const currentDay = isPastMonth
     ? totalDaysInMonth
     : isCurrentMonth

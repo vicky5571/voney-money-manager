@@ -9,7 +9,7 @@ export const createBudgetSchema = z
     month: z.number().int().min(1).max(12).optional(),
     year: z.number().int().min(2020).max(2100).optional(),
   })
-  .refine((data) => new Date(data.endDate) >= new Date(data.startDate), {
+  .refine((data) => data.endDate >= data.startDate, {
     message: 'End date must be on or after start date',
     path: ['endDate'],
   });

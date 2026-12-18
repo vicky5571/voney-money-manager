@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useSyncExternalStore } from "react";
 import {
   WifiOff,
   Download,
@@ -11,33 +11,76 @@ import {
 } from "lucide-react";
 import {
   syncOfflineQueue,
-  getOfflineQueueCount,
   rehydrateOfflineQueueIntoStore,
 } from "@/lib/offline-sync";
+import { useOfflineQueueCount } from "@/lib/hooks/use-offline-queue-count";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+function subscribeOnline(callback: () => void) {
+  window.addEventListener("online", callback);
+  window.addEventListener("offline", callback);
+  return () => {
+    window.removeEventListener("online", callback);
+    window.removeEventListener("offline", callback);
+  };
+}
+
+function getIsOnlineSnapshot(): boolean {
+  return navigator.onLine;
+}
+
+function subscribeNoop() {
+  return () => {};
+}
+
+function getIsIOSSnapshot(): boolean {
+  return /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase());
+}
+
+function subscribeStandalone(callback: () => void) {
+  const mql = window.matchMedia("(display-mode: standalone)");
+  mql.addEventListener("change", callback);
+  return () => mql.removeEventListener("change", callback);
+}
+
+function getIsStandaloneSnapshot(): boolean {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    Boolean(
+      (window.navigator as unknown as { standalone?: boolean }).standalone,
+    )
+  );
+}
+
 export function PWAProvider({ children }: { children: React.ReactNode }) {
-  const [isOnline, setIsOnline] = useState<boolean>(true);
-  const [offlineCount, setOfflineCount] = useState<number>(0);
+  const isOnline = useSyncExternalStore(
+    subscribeOnline,
+    getIsOnlineSnapshot,
+    () => true,
+  );
+  const offlineCount = useOfflineQueueCount();
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
-  const [isIOS, setIsIOS] = useState<boolean>(false);
-  const [isStandalone, setIsStandalone] = useState<boolean>(false);
-
-  const checkQueue = useCallback(() => {
-    setOfflineCount(getOfflineQueueCount());
-  }, []);
+  const isIOS = useSyncExternalStore(
+    subscribeNoop,
+    getIsIOSSnapshot,
+    () => false,
+  );
+  const isStandalone = useSyncExternalStore(
+    subscribeStandalone,
+    getIsStandaloneSnapshot,
+    () => false,
+  );
 
   const handleSync = useCallback(async () => {
     if (typeof window === "undefined" || !navigator.onLine) return;
     const { syncedCount, errors } = await syncOfflineQueue();
-    checkQueue();
     if (syncedCount > 0) {
       setSyncStatus(
         `Synced ${syncedCount} offline ${syncedCount === 1 ? "transaction" : "transactions"}!`,
@@ -47,19 +90,9 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
       setSyncStatus("Some offline items could not be synced and were dismissed.");
       setTimeout(() => setSyncStatus(null), 5500);
     }
-  }, [checkQueue]);
+  }, []);
 
   useEffect(() => {
-    // Hydrate client-only values after mount to avoid blocking first paint and hydration mismatches
-    setIsOnline(navigator.onLine);
-    setIsIOS(/iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase()));
-    setIsStandalone(
-      window.matchMedia("(display-mode: standalone)").matches ||
-        Boolean(
-          (window.navigator as unknown as { standalone?: boolean }).standalone,
-        ),
-    );
-    setOfflineCount(getOfflineQueueCount());
     rehydrateOfflineQueueIntoStore();
 
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
@@ -81,23 +114,16 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
 
     window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
 
-    // 2. Online / Offline listeners
+    // 2. Online / queue listeners
     const handleOnline = () => {
-      setIsOnline(true);
       handleSync();
     };
 
-    const handleOffline = () => {
-      setIsOnline(false);
-    };
-
     const handleQueueUpdated = () => {
-      checkQueue();
       rehydrateOfflineQueueIntoStore();
     };
 
     window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
     window.addEventListener("voney:offline-queue-updated", handleQueueUpdated);
 
     // If online on mount, attempt sync in next tick
@@ -111,13 +137,12 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(syncTimer);
       window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
       window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
       window.removeEventListener(
         "voney:offline-queue-updated",
         handleQueueUpdated,
       );
     };
-  }, [checkQueue, handleSync, isStandalone]);
+  }, [handleSync, isStandalone]);
 
   const handleInstallClick = async () => {
     if (installPrompt) {

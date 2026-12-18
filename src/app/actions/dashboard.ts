@@ -5,6 +5,13 @@ import {
   calculateFinancialHealth,
   type FinancialHealthResult,
 } from "@/lib/financial-health";
+import {
+  addDaysToDateString,
+  formatCalendarDate,
+  getJakartaDateParts,
+  getJakartaMonthRange,
+  getJakartaToday,
+} from "@/lib/utils";
 
 export type { FinancialHealthResult };
 
@@ -51,20 +58,16 @@ export async function getDashboardData() {
   if (!user) throw new Error("Not authenticated");
   const userId = user.id;
 
-  // Date ranges computed once for parallel queries
-  const now = new Date();
-  const firstOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-  const lastOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()}`;
-  const trendStart = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate() - 29,
-  );
-  const trendStartDate = `${trendStart.getFullYear()}-${String(trendStart.getMonth() + 1).padStart(2, "0")}-${String(trendStart.getDate()).padStart(2, "0")}`;
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  const prevMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const firstOfPrevMonth = `${prevMonthDate.getFullYear()}-${String(prevMonthDate.getMonth() + 1).padStart(2, "0")}-01`;
-  const lastOfPrevMonth = `${prevMonthDate.getFullYear()}-${String(prevMonthDate.getMonth() + 1).padStart(2, "0")}-${new Date(prevMonthDate.getFullYear(), prevMonthDate.getMonth() + 1, 0).getDate()}`;
+  // Date ranges computed once in Asia/Jakarta for parallel queries
+  const { month: currentMonth, year: currentYear } = getJakartaDateParts();
+  const { startDate: firstOfMonth, endDate: lastOfMonth } =
+    getJakartaMonthRange(currentMonth, currentYear);
+  const today = getJakartaToday();
+  const trendStartDate = addDaysToDateString(today, -29);
+  const prevMonth = currentMonth === 1 ? 12 : currentMonth - 1;
+  const prevYear = currentMonth === 1 ? currentYear - 1 : currentYear;
+  const { startDate: firstOfPrevMonth, endDate: lastOfPrevMonth } =
+    getJakartaMonthRange(prevMonth, prevYear);
 
   // Parallelize all independent Supabase reads (was 7 sequential awaits -> now 1 batch)
   const [
@@ -176,12 +179,10 @@ export async function getDashboardData() {
     }, {});
 
   const spendingTrend = Array.from({ length: 30 }, (_, index) => {
-    const date = new Date(trendStart);
-    date.setDate(trendStart.getDate() + index);
-    const rawDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const rawDate = addDaysToDateString(trendStartDate, index);
     return {
       date: rawDate,
-      label: date.toLocaleDateString("en-US", {
+      label: formatCalendarDate(rawDate, {
         month: "short",
         day: "numeric",
       }),
@@ -417,13 +418,8 @@ export async function getDashboardData() {
       : bill.accounts,
   }));
 
-  // Check for overdue bills
-  const hasOverdueBills = upcomingBills.some((bill) => {
-    const due = new Date(bill.next_due_date + "T00:00:00");
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    return due < today;
-  });
+  // Check for overdue bills against Asia/Jakarta today
+  const hasOverdueBills = upcomingBills.some((bill) => bill.next_due_date < today);
 
   const financialHealth = calculateFinancialHealth({
     income,

@@ -21,7 +21,14 @@ import {
   type RecurringBillData,
 } from "@/app/actions/recurring";
 import { CategoryIcon } from "@/constants/categories";
-import { formatCurrency, formatDate, cn } from "@/lib/utils";
+import {
+  cn,
+  diffCalendarDays,
+  formatCurrency,
+  formatDate,
+  getJakartaToday,
+  parseCalendarDateParts,
+} from "@/lib/utils";
 
 export interface RecurringAccountItem {
   id: string;
@@ -67,9 +74,7 @@ export function RecurringBillsClient({
     "monthly",
   );
   const [dueDay, setDueDay] = useState(1);
-  const [nextDueDate, setNextDueDate] = useState(
-    new Date().toISOString().split("T")[0],
-  );
+  const [nextDueDate, setNextDueDate] = useState(() => getJakartaToday());
   const [note, setNote] = useState("");
 
   const totalMonthlyCommitment = bills
@@ -87,7 +92,7 @@ export function RecurringBillsClient({
     if (categories.length > 0) setCategoryId(categories[0].id);
     setFrequency("monthly");
     setDueDay(1);
-    setNextDueDate(new Date().toISOString().split("T")[0]);
+    setNextDueDate(getJakartaToday());
     setNote("");
     setError("");
     setMode("create");
@@ -272,11 +277,9 @@ export function RecurringBillsClient({
       ) : (
         <div className="space-y-3">
           {bills.map((bill) => {
-            const dueDate = new Date(bill.next_due_date + "T00:00:00");
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            const diffDays = Math.ceil(
-              (dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
+            const diffDays = diffCalendarDays(
+              getJakartaToday(),
+              bill.next_due_date,
             );
             const isDueSoon = diffDays <= 3 && diffDays >= 0;
             const isOverdue = diffDays < 0;
@@ -485,8 +488,8 @@ export function RecurringBillsClient({
                   value={nextDueDate}
                   onChange={(e) => {
                     setNextDueDate(e.target.value);
-                    const d = new Date(e.target.value);
-                    if (!isNaN(d.getDate())) setDueDay(d.getDate());
+                    const parsed = parseCalendarDateParts(e.target.value);
+                    if (parsed) setDueDay(parsed.day);
                   }}
                   className="w-full min-h-[48px] pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />

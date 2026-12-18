@@ -8,6 +8,12 @@ import {
   type FinancialHealthResult,
 } from "@/lib/financial-health";
 import { createTransactionSchema } from "@/lib/validations/transaction";
+import { adjustAccountBalanceAtomic } from "@/lib/accounts/adjust-balance";
+import {
+  createTransferAtomic,
+  updateTransactionAtomic,
+} from "@/lib/transactions/ledger-rpcs";
+import { getJakartaMonthRange, getJakartaToday } from "@/lib/utils";
 
 export type { FinancialHealthResult };
 
@@ -67,57 +73,6 @@ async function assertCategoryOwnership(
   }
 }
 
-/**
- * Atomically adjusts an account's balance by `delta` (can be positive or negative)
- * using the PostgreSQL RPC `increment_account_balance`.
- * Falls back to safe read-modify-write if the RPC is not present in the current database.
- */
-export async function adjustAccountBalanceAtomic(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  accountId: string,
-  delta: number,
-  userId: string,
-): Promise<number> {
-  try {
-    const { data: rpcResult, error: rpcError } = await supabase.rpc(
-      "increment_account_balance",
-      {
-        p_account_id: accountId,
-        p_amount: delta,
-        p_user_id: userId,
-      },
-    );
-
-    if (!rpcError && rpcResult !== null && rpcResult !== undefined) {
-      return Number(rpcResult);
-    }
-  } catch {
-    // If RPC invocation throws, fall through to fallback
-  }
-
-  // Fallback: read-modify-write with user_id ownership check
-  const { data: account, error: fetchErr } = await supabase
-    .from("accounts")
-    .select("balance")
-    .eq("id", accountId)
-    .eq("user_id", userId)
-    .single();
-
-  if (fetchErr || !account) {
-    throw new Error("Account not found or access denied");
-  }
-
-  const newBalance = Number(account.balance) + delta;
-  const { error: updateErr } = await supabase
-    .from("accounts")
-    .update({ balance: newBalance })
-    .eq("id", accountId)
-    .eq("user_id", userId);
-
-  if (updateErr) throw updateErr;
-  return newBalance;
-}
-
 export async function getTransactions({
   page = 1,
   limit = 20,
@@ -159,9 +114,7 @@ export async function getTransactions({
   const safeSearch = sanitizeSearch(search);
   if (safeSearch) query = query.ilike("note", `%${safeSearch}%`);
   if (month && year) {
-    const startDate = `${year}-${String(month).padStart(2, "0")}-01`;
-    const lastDay = new Date(year, month, 0).getDate();
-    const endDate = `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+    const { startDate, endDate } = getJakartaMonthRange(month, year);
     query = query
       .gte("transaction_date", startDate)
       .lte("transaction_date", endDate);
@@ -188,9 +141,7 @@ export async function getTransactions({
     if (type) fallbackQuery = fallbackQuery.eq("type", type);
     if (safeSearch) fallbackQuery = fallbackQuery.ilike("note", `%${safeSearch}%`);
     if (month && year) {
-      const startDate = `${year}-${String(month).padStart(2, "0")}-01`;
-      const lastDay = new Date(year, month, 0).getDate();
-      const endDate = `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+      const { startDate, endDate } = getJakartaMonthRange(month, year);
       fallbackQuery = fallbackQuery
         .gte("transaction_date", startDate)
         .lte("transaction_date", endDate);
@@ -229,9 +180,7 @@ export async function getMonthSummary(month: number, year: number) {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  const startDate = `${year}-${String(month).padStart(2, "0")}-01`;
-  const lastDay = new Date(year, month, 0).getDate();
-  const endDate = `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+  const { startDate, endDate } = getJakartaMonthRange(month, year);
 
   const isTransfer = (t: { note?: string | null; categories?: unknown }) => {
     const cat = Array.isArray(t.categories) ? t.categories[0] : t.categories;
@@ -293,9 +242,7 @@ export async function getMonthFinancialHealth(month: number, year: number) {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  const startDate = `${year}-${String(month).padStart(2, "0")}-01`;
-  const lastDay = new Date(year, month, 0).getDate();
-  const endDate = `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+  const { startDate, endDate } = getJakartaMonthRange(month, year);
 
   const isTransfer = (t: { note?: string | null; categories?: unknown }) => {
     const cat = Array.isArray(t.categories) ? t.categories[0] : t.categories;
@@ -371,10 +318,9 @@ export async function getMonthFinancialHealth(month: number, year: number) {
     .eq("user_id", user.id)
     .eq("is_active", true);
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const todayStr = getJakartaToday();
   const hasOverdueBills = (recurringBills ?? []).some(
-    (b) => new Date(b.next_due_date + "T00:00:00") < today,
+    (b) => b.next_due_date < todayStr,
   );
 
   return calculateFinancialHealth({
@@ -410,9 +356,7 @@ export async function getTransactionCounts(
     const safeSearch = sanitizeSearch(search);
     if (safeSearch) q = q.ilike("note", `%${safeSearch}%`);
     if (month && year) {
-      const startDate = `${year}-${String(month).padStart(2, "0")}-01`;
-      const lastDay = new Date(year, month, 0).getDate();
-      const endDate = `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+      const { startDate, endDate } = getJakartaMonthRange(month, year);
       q = q.gte("transaction_date", startDate).lte("transaction_date", endDate);
     }
     return q;
@@ -483,9 +427,7 @@ export async function getTransactionsForExport({
   const safeSearch2 = sanitizeSearch(search);
   if (safeSearch2) query = query.ilike("note", `%${safeSearch2}%`);
   if (month && year) {
-    const startDate = `${year}-${String(month).padStart(2, "0")}-01`;
-    const lastDay = new Date(year, month, 0).getDate();
-    const endDate = `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+    const { startDate, endDate } = getJakartaMonthRange(month, year);
     query = query
       .gte("transaction_date", startDate)
       .lte("transaction_date", endDate);
@@ -571,7 +513,7 @@ export async function createTransaction(formData: {
   // Update account balance atomically only if settled
   if (isSettled) {
     const delta = valid.type === "income" ? valid.amount : -valid.amount;
-    await adjustAccountBalanceAtomic(supabase, valid.account_id, delta, user.id);
+    await adjustAccountBalanceAtomic(supabase, valid.account_id, delta);
   }
 
   revalidatePath("/");
@@ -614,7 +556,7 @@ export async function settleTransaction(id: string) {
     transaction.type === "income"
       ? Number(transaction.amount)
       : -Number(transaction.amount);
-  await adjustAccountBalanceAtomic(supabase, transaction.account_id, delta, user.id);
+  await adjustAccountBalanceAtomic(supabase, transaction.account_id, delta);
 
   revalidatePath("/");
   revalidatePath("/transactions");
@@ -646,65 +588,16 @@ export async function updateTransaction(
     throw new Error(parsed.error.issues[0]?.message || "Invalid input");
   const valid = parsed.data;
 
-  // IDOR check new FKs
-  await assertAccountOwnership(supabase, valid.account_id, user.id);
-  await assertCategoryOwnership(supabase, valid.category_id, user.id);
-
-  // Get old transaction to reverse its effect on balance
-  const { data: oldTransaction } = await supabase
-    .from("transactions")
-    .select("type, amount, account_id, is_settled")
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .single();
-
-  if (!oldTransaction) throw new Error("Transaction not found");
-
-  const oldIsSettled = oldTransaction.is_settled ?? true;
-  const newIsSettled = valid.is_settled ?? oldIsSettled;
-
-  // Reverse old transaction effect atomically if it was settled
-  if (oldIsSettled) {
-    const reverseDelta =
-      oldTransaction.type === "income"
-        ? -Number(oldTransaction.amount)
-        : Number(oldTransaction.amount);
-    await adjustAccountBalanceAtomic(
-      supabase,
-      oldTransaction.account_id,
-      reverseDelta,
-      user.id,
-    );
-  }
-
-  // Update transaction
-  const { error } = await supabase
-    .from("transactions")
-    .update({
-      type: valid.type,
-      amount: valid.amount,
-      category_id: valid.category_id,
-      account_id: valid.account_id,
-      transaction_date: valid.transaction_date,
-      note: valid.note || null,
-      is_settled: newIsSettled,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", id)
-    .eq("user_id", user.id);
-
-  if (error) throw error;
-
-  // Apply new transaction effect atomically if settled
-  if (newIsSettled) {
-    const newDelta = valid.type === "income" ? valid.amount : -valid.amount;
-    await adjustAccountBalanceAtomic(
-      supabase,
-      valid.account_id,
-      newDelta,
-      user.id,
-    );
-  }
+  await updateTransactionAtomic(supabase, {
+    transactionId: id,
+    type: valid.type,
+    amount: valid.amount,
+    categoryId: valid.category_id,
+    accountId: valid.account_id,
+    transactionDate: valid.transaction_date,
+    note: valid.note,
+    isSettled: valid.is_settled,
+  });
 
   revalidatePath("/");
   revalidatePath("/transactions");
@@ -772,7 +665,6 @@ export async function deleteTransaction(id: string) {
       supabase,
       transaction.account_id,
       reverseDelta,
-      user.id,
     );
   }
 
@@ -799,130 +691,26 @@ export async function createTransfer(formData: {
     throw new Error("Source and destination accounts must be different");
   }
 
-  if (formData.amount <= 0) {
+  if (!Number.isFinite(formData.amount) || formData.amount <= 0) {
     throw new Error("Transfer amount must be greater than 0");
   }
 
-  // Idempotency check: if an ID was supplied, derive deterministic UUIDs and check if already processed
+  if (formData.note && formData.note.length > 200) {
+    throw new Error("Note must be 200 characters or less");
+  }
+
   const outId = formData.id ? toDeterministicUuid(`${formData.id}_out`) : undefined;
   const inId = formData.id ? toDeterministicUuid(`${formData.id}_in`) : undefined;
 
-  if (outId) {
-    const { data: existing } = await supabase
-      .from("transactions")
-      .select("id")
-      .eq("id", outId)
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (existing) {
-      // Transfer was already committed in a previous attempt (e.g. network drop before 200 response)
-      return { success: true, id: formData.id };
-    }
-  }
-
-  // Get source and destination accounts
-  const [{ data: fromAccount }, { data: toAccount }] = await Promise.all([
-    supabase
-      .from("accounts")
-      .select("id, name, balance")
-      .eq("id", formData.from_account_id)
-      .eq("user_id", user.id)
-      .single(),
-    supabase
-      .from("accounts")
-      .select("id, name, balance")
-      .eq("id", formData.to_account_id)
-      .eq("user_id", user.id)
-      .single(),
-  ]);
-
-  if (!fromAccount || !toAccount) throw new Error("Account not found");
-
-  // Find or create dedicated 'Transfer' category (prevents polluting Food/Transport budgets)
-  let transferCategoryId: string | null = null;
-  const { data: transferCat } = await supabase
-    .from("categories")
-    .select("id")
-    .ilike("name", "Transfer")
-    .limit(1);
-
-  if (transferCat && transferCat.length > 0) {
-    transferCategoryId = transferCat[0].id;
-  } else {
-    // Create dedicated 'Transfer' category
-    const { data: createdCat } = await supabase
-      .from("categories")
-      .insert({
-        user_id: user.id,
-        name: "Transfer",
-        icon: "ArrowRightLeft",
-        color: "#14B8A6",
-        type: "expense",
-        is_default: false,
-        sort_order: 99,
-      })
-      .select("id")
-      .single();
-    transferCategoryId = createdCat?.id ?? null;
-  }
-
-  if (!transferCategoryId) {
-    const { data: otherCat } = await supabase
-      .from("categories")
-      .select("id")
-      .ilike("name", "Other")
-      .limit(1);
-    transferCategoryId = otherCat?.[0]?.id ?? null;
-  }
-
-  // Deduct from source account atomically
-  await adjustAccountBalanceAtomic(supabase, fromAccount.id, -formData.amount, user.id);
-
-  // Add to destination account atomically
-  await adjustAccountBalanceAtomic(supabase, toAccount.id, formData.amount, user.id);
-
-  if (transferCategoryId) {
-    // Log outbound transfer record under Transfer category
-    const outPayload: Record<string, unknown> = {
-      user_id: user.id,
-      account_id: fromAccount.id,
-      category_id: transferCategoryId,
-      type: "expense",
-      amount: formData.amount,
-      transaction_date: formData.transaction_date,
-      note: formData.note
-        ? `Transfer to ${toAccount.name}: ${formData.note}`
-        : `Transfer to ${toAccount.name}`,
-    };
-    if (outId) outPayload.id = outId;
-
-    const { error: outError } = await supabase.from("transactions").insert(outPayload);
-    if (outError && outId && (outError.code === "23505" || outError.message?.includes("duplicate key"))) {
-      return { success: true, id: formData.id };
-    }
-    if (outError) throw outError;
-
-    // Log inbound transfer record under Transfer category
-    const inPayload: Record<string, unknown> = {
-      user_id: user.id,
-      account_id: toAccount.id,
-      category_id: transferCategoryId,
-      type: "income",
-      amount: formData.amount,
-      transaction_date: formData.transaction_date,
-      note: formData.note
-        ? `Transfer from ${fromAccount.name}: ${formData.note}`
-        : `Transfer from ${fromAccount.name}`,
-    };
-    if (inId) inPayload.id = inId;
-
-    const { error: inError } = await supabase.from("transactions").insert(inPayload);
-    if (inError && inId && (inError.code === "23505" || inError.message?.includes("duplicate key"))) {
-      return { success: true, id: formData.id };
-    }
-    if (inError) throw inError;
-  }
+  await createTransferAtomic(supabase, {
+    fromAccountId: formData.from_account_id,
+    toAccountId: formData.to_account_id,
+    amount: formData.amount,
+    transactionDate: formData.transaction_date,
+    note: formData.note,
+    outTxId: outId,
+    inTxId: inId,
+  });
 
   revalidatePath("/");
   revalidatePath("/transactions");

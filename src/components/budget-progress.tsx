@@ -1,5 +1,10 @@
 import { CategoryIcon } from '@/constants/categories';
-import { formatCurrency } from '@/lib/utils';
+import {
+  diffCalendarDays,
+  formatCalendarDate,
+  formatCurrency,
+  getJakartaToday,
+} from '@/lib/utils';
 import { Calendar, Trash2 } from 'lucide-react';
 
 interface BudgetProgressProps {
@@ -15,20 +20,14 @@ interface BudgetProgressProps {
 
 function formatDateRange(startDate?: string, endDate?: string) {
   if (!startDate || !endDate) return null;
-  const start = new Date(startDate + 'T00:00:00');
-  const end = new Date(endDate + 'T00:00:00');
-  const startFormatted = start.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
-  const endFormatted = end.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+  const startFormatted = formatCalendarDate(startDate, { day: 'numeric', month: 'short' });
+  const endFormatted = formatCalendarDate(endDate, { day: 'numeric', month: 'short', year: 'numeric' });
   return `${startFormatted} – ${endFormatted}`;
 }
 
 function getDaysRemaining(endDate?: string) {
   if (!endDate) return null;
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const end = new Date(endDate + 'T00:00:00');
-  const diffTime = end.getTime() - now.getTime();
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  const diffDays = diffCalendarDays(getJakartaToday(), endDate);
   if (diffDays < 0) return 'Ended';
   if (diffDays === 0) return 'Last day today';
   if (diffDays === 1) return '1 day left';
@@ -37,15 +36,10 @@ function getDaysRemaining(endDate?: string) {
 
 function getTodayProgress(startDate?: string, endDate?: string): number | null {
   if (!startDate || !endDate) return null;
-  const start = new Date(startDate + 'T00:00:00');
-  const end = new Date(endDate + 'T00:00:00');
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-
-  const totalDays = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+  const totalDays = diffCalendarDays(startDate, endDate);
   if (totalDays <= 0) return null;
 
-  const elapsedDays = Math.round((now.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+  const elapsedDays = diffCalendarDays(startDate, getJakartaToday());
   if (elapsedDays < 0 || elapsedDays > totalDays) return null;
 
   const percentage = Number(((elapsedDays / totalDays) * 100).toFixed(2));

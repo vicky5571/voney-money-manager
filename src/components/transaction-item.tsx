@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { CategoryIcon } from '@/constants/categories';
-import { cn, formatCurrency } from '@/lib/utils';
+import { cn, formatCurrency, getJakartaToday } from '@/lib/utils';
 import { Trash2, RefreshCw, Clock } from 'lucide-react';
 
 interface TransactionItemProps {
@@ -94,7 +94,7 @@ export function TransactionItem({
     onClick?.();
   };
 
-  const isFutureHold = isSettled !== false && date > new Date().toISOString().split('T')[0];
+  const isFutureHold = isSettled !== false && date > getJakartaToday();
   const hasMetadata = Boolean(accountName || isPending || isSettled === false || isFutureHold);
 
   return (

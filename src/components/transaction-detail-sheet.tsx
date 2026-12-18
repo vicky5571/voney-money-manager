@@ -6,7 +6,7 @@ import { Trash2, Pencil, X, Loader2, CheckCircle2, Clock } from "lucide-react";
 import { deleteTransaction, settleTransaction } from "@/app/actions/transactions";
 import { removeOfflineTx, removeOfflineTransfer } from "@/lib/offline-sync";
 import { useRouter } from "next/navigation";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, getJakartaToday } from "@/lib/utils";
 import { CategoryIcon } from "@/constants/categories";
 
 interface TransactionDetailSheetProps {
@@ -87,7 +87,7 @@ export function TransactionDetailSheet({
   const isPendingSettle = currentTx?.is_settled === false;
   const isFutureHold =
     currentTx?.is_settled !== false &&
-    Boolean(currentTx?.transaction_date && currentTx.transaction_date > new Date().toISOString().split("T")[0]);
+    Boolean(currentTx?.transaction_date && currentTx.transaction_date > getJakartaToday());
 
   return (
     <AnimatePresence>

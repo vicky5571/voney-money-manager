@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -28,7 +28,7 @@ import {
   type UserProfileData,
 } from "@/app/actions/auth";
 import { createClient } from "@/lib/supabase/client";
-import { getOfflineQueueCount } from "@/lib/offline-sync";
+import { useOfflineQueueCount } from "@/lib/hooks/use-offline-queue-count";
 import {
   CategoryManagerSheet,
   type CategoryItem,
@@ -59,17 +59,7 @@ export function ProfileClient({
   const [isUnlinkingGoogle, setIsUnlinkingGoogle] = useState(false);
   const [googleLinkError, setGoogleLinkError] = useState("");
 
-  const [offlineCount, setOfflineCount] = useState(0);
-  useEffect(() => {
-    setOfflineCount(getOfflineQueueCount());
-    const handler = () => setOfflineCount(getOfflineQueueCount());
-    window.addEventListener("voney:offline-queue-updated", handler);
-    window.addEventListener("voney:offline-synced", handler);
-    return () => {
-      window.removeEventListener("voney:offline-queue-updated", handler);
-      window.removeEventListener("voney:offline-synced", handler);
-    };
-  }, []);
+  const offlineCount = useOfflineQueueCount();
 
   const handleSaveName = async () => {
     if (!nameInput.trim()) {
@@ -98,6 +88,15 @@ export function ProfileClient({
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
+      if (typeof window !== "undefined") {
+        navigator.serviceWorker?.controller?.postMessage({
+          type: "CLEAR_USER_CACHES",
+        });
+        if ("caches" in window) {
+          const cacheKeys = await caches.keys();
+          await Promise.all(cacheKeys.map((key) => caches.delete(key)));
+        }
+      }
       // Clear Supabase client session
       const supabase = createClient();
       await supabase.auth.signOut();
@@ -170,6 +169,7 @@ export function ProfileClient({
   };
 
   const joinedDate = new Date(profile.createdAt).toLocaleDateString("en-US", {
+    timeZone: "Asia/Jakarta",
     month: "short",
     year: "numeric",
   });

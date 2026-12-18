@@ -2,7 +2,7 @@
 
 import { create } from 'zustand';
 import type { FinancialHealthResult } from '@/lib/financial-health';
-import { getMonthKeyFromDateString } from '@/lib/utils';
+import { getJakartaDateParts, getMonthKeyFromDateString } from '@/lib/utils';
 
 export interface CachedTransaction {
   id: string;
@@ -156,9 +156,9 @@ export const useAppStore = create<AppStoreState>((set) => ({
         ? (tx.type === 'income' ? currentBalance + tx.amount : currentBalance - tx.amount)
         : currentBalance;
 
-      // Only update dashboard monthly income/expense if transaction is in the current month
-      const now = new Date();
-      const currentMonthKey = `${now.getMonth() + 1}-${now.getFullYear()}`;
+      // Only update dashboard monthly income/expense if transaction is in the current month (Asia/Jakarta)
+      const { month, year } = getJakartaDateParts();
+      const currentMonthKey = `${month}-${year}`;
       const isCurrentMonth = key === currentMonthKey;
 
       return {
@@ -314,8 +314,8 @@ export const useAppStore = create<AppStoreState>((set) => ({
         ? (isSettled ? (tx.type === 'income' ? currentBalance - tx.amount : currentBalance + tx.amount) : currentBalance)
         : null;
 
-      const now = new Date();
-      const currentMonthKey = `${now.getMonth() + 1}-${now.getFullYear()}`;
+      const { month, year } = getJakartaDateParts();
+      const currentMonthKey = `${month}-${year}`;
       const isCurrentMonth = monthKey === currentMonthKey;
 
       const newDashIncome = isCurrentMonth && state.dashboardIncome !== null

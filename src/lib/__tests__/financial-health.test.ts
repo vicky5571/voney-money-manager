@@ -30,4 +30,14 @@ test('past month forecast = actual expense', () => {
   assert.equal(r.isPastMonth, true);
 });
 
+test('uses Asia/Jakarta calendar month across UTC midnight boundary', () => {
+  // 2026-12-31 18:00 UTC is already 2027-01-01 01:00 in Asia/Jakarta
+  const ref = new Date('2026-12-31T18:00:00.000Z');
+  const dec = calculateFinancialHealth({ income: 5000, expense: 2000, totalBalance: 5000, totalBudget: 2500, totalBudgetSpent: 2000, month: 12, year: 2026, referenceDate: ref });
+  const jan = calculateFinancialHealth({ income: 5000, expense: 200, totalBalance: 5000, totalBudget: 2500, totalBudgetSpent: 200, month: 1, year: 2027, referenceDate: ref });
+  assert.equal(dec.isPastMonth, true);
+  assert.equal(jan.isPastMonth, false);
+  assert.equal(jan.forecast.daysPassed, 1);
+});
+
 console.log('FinancialHealth tests done');

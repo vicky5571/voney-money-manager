@@ -5,7 +5,17 @@ import { useEffect, useState, useMemo, Suspense } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { formatCurrency, formatDate, cn, getMonthKeyFromDateString } from "@/lib/utils";
+import {
+  addDaysToDateString,
+  cn,
+  formatCalendarDate,
+  formatCurrency,
+  formatDate,
+  getJakartaDateParts,
+  getJakartaToday,
+  getMonthKeyFromDateString,
+  parseCalendarDateParts,
+} from "@/lib/utils";
 import {
   getOfflineQueueCount,
   syncOfflineQueue,
@@ -132,35 +142,18 @@ interface DashboardClientProps {
   spendingTrend: SpendingTrendPoint[];
 }
 
-function getLocalDateString(d: Date, timeZone = "Asia/Jakarta"): string {
-  try {
-    const formatter = new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
-    return formatter.format(d);
-  } catch {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  }
-}
-
 function formatTxDateGroup(dateStr: string): string {
-  const now = new Date();
-  const timeZone = "Asia/Jakarta";
-  const todayStr = getLocalDateString(now, timeZone);
-
-  const yesterdayDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  const yesterdayStr = getLocalDateString(yesterdayDate, timeZone);
+  const todayStr = getJakartaToday();
+  const yesterdayStr = addDaysToDateString(todayStr, -1);
 
   if (dateStr === todayStr) return "Today";
   if (dateStr === yesterdayStr) return "Yesterday";
 
-  const txDate = new Date(dateStr + "T00:00:00");
-  const isThisYear = txDate.getFullYear() === now.getFullYear();
+  const parts = parseCalendarDateParts(dateStr);
+  const { year: currentYear } = getJakartaDateParts();
+  const isThisYear = parts?.year === currentYear;
 
-  return txDate.toLocaleDateString("en-US", {
+  return formatCalendarDate(dateStr, {
     month: "short",
     day: "numeric",
     year: isThisYear ? undefined : "numeric",
@@ -249,8 +242,8 @@ export function DashboardClient({
 
     if (pendingTxs.length === 0) return businessSummary;
 
-    const now = new Date();
-    const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const { month, year } = getJakartaDateParts();
+    const currentMonthPrefix = `${year}-${String(month).padStart(2, "0")}`;
 
     // Filter pending transactions that belong to the current month and are scoped as business
     const pendingBusinessTxs = pendingTxs.filter((t) => {
@@ -370,8 +363,8 @@ export function DashboardClient({
 
   // Pre-seed global Zustand client cache
   useEffect(() => {
-    const now = new Date();
-    const monthKey = `${now.getMonth() + 1}-${now.getFullYear()}`;
+    const { month, year } = getJakartaDateParts();
+    const monthKey = `${month}-${year}`;
     const { setDashboardCache, setSummaryForMonth, setHealthForMonth } =
       useAppStore.getState();
     setDashboardCache(totalBalance, income, expense);

@@ -6,6 +6,15 @@ import {
   sumAmounts,
   formatCurrency,
   getMonthKeyFromDateString,
+  getJakartaDateParts,
+  getJakartaToday,
+  getDaysInCalendarMonth,
+  getJakartaMonthRange,
+  addDaysToDateString,
+  diffCalendarDays,
+  formatCalendarDate,
+  formatDate,
+  getGreeting,
   generateUuid,
   cn,
 } from '../utils';
@@ -51,5 +60,45 @@ describe('Core Utility Functions Smoke Test', () => {
   it('cn properly merges and resolves conflicting Tailwind utility classes', () => {
     assert.equal(cn('px-2 py-1', 'px-4'), 'py-1 px-4');
     assert.equal(cn('text-red-500', undefined, null, false && 'hidden', 'text-green-500'), 'text-green-500');
+  });
+
+  it('computes Asia/Jakarta date parts and today string across UTC midnight boundary', () => {
+    // 2026-12-31 18:00:00 UTC == 2027-01-01 01:00:00 Asia/Jakarta (UTC+7)
+    const utcNewYearsEve = new Date('2026-12-31T18:00:00.000Z');
+    assert.deepEqual(getJakartaDateParts(utcNewYearsEve), {
+      year: 2027,
+      month: 1,
+      day: 1,
+    });
+    assert.equal(getJakartaToday(utcNewYearsEve), '2027-01-01');
+  });
+
+  it('computes Jakarta month ranges and calendar day counts accurately including leap years', () => {
+    const utcBoundary = new Date('2026-02-28T17:30:00.000Z'); // 2026-03-01 00:30 WIB
+    assert.deepEqual(getJakartaMonthRange(undefined, undefined, utcBoundary), {
+      month: 3,
+      year: 2026,
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+      daysInMonth: 31,
+    });
+    assert.equal(getDaysInCalendarMonth(2024, 2), 29);
+    assert.equal(getDaysInCalendarMonth(2026, 2), 28);
+  });
+
+  it('performs calendar date arithmetic and diffs without timezone/DST drift', () => {
+    assert.equal(addDaysToDateString('2026-12-31', 1), '2027-01-01');
+    assert.equal(addDaysToDateString('2027-01-01', -1), '2026-12-31');
+    assert.equal(diffCalendarDays('2026-12-18', '2026-12-25'), 7);
+    assert.equal(diffCalendarDays('2026-12-25', '2026-12-18'), -7);
+    assert.equal(formatCalendarDate('2026-12-18', { month: 'short', day: 'numeric', year: 'numeric' }), 'Dec 18, 2026');
+  });
+
+  it('formats Today/Yesterday relative to Asia/Jakarta and resolves midnight greeting cleanly', () => {
+    const ref = new Date('2026-12-18T18:00:00.000Z'); // 2026-12-19 01:00 WIB
+    assert.equal(formatDate('2026-12-19', ref), 'Today');
+    assert.equal(formatDate('2026-12-18', ref), 'Yesterday');
+    assert.equal(formatDate('2026-12-15', ref), 'Dec 15, 2026');
+    assert.equal(getGreeting(new Date('2026-12-18T17:15:00.000Z')), 'Good night'); // 00:15 WIB
   });
 });

@@ -30,6 +30,7 @@ import {
   sortCategoriesByOrder,
   saveCategoryOrder,
   generateUuid,
+  getJakartaToday,
 } from "@/lib/utils";
 
 type Category = {
@@ -63,7 +64,8 @@ export default function AddTransactionPage() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedAccount, setSelectedAccount] = useState<string>("");
   const [toAccount, setToAccount] = useState<string>("");
-  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(() => getJakartaToday());
+  const todayStr = getJakartaToday();
   const [note, setNote] = useState("");
   const [isSettled, setIsSettled] = useState(true);
 
@@ -519,7 +521,7 @@ export default function AddTransactionPage() {
               </label>
               <p className="text-[11px] text-gray-400 mt-0.5">
                 {isSettled
-                  ? date > new Date().toISOString().split("T")[0]
+                  ? date > todayStr
                     ? "Future Hold: Deduct wallet funds immediately upon saving"
                     : "Update wallet balance immediately upon saving"
                   : "Pending Settle: Keep wallet untouched until settled manually"}
@@ -548,14 +550,14 @@ export default function AddTransactionPage() {
             className={cn(
               "p-2.5 rounded-xl text-xs flex items-center gap-2 border transition-all",
               isSettled
-                ? date > new Date().toISOString().split("T")[0]
+                ? date > todayStr
                   ? "bg-purple-50 text-purple-800 border-purple-200/70"
                   : "bg-emerald-50 text-emerald-800 border-emerald-200/70"
                 : "bg-amber-50 text-amber-800 border-amber-200/70"
             )}
           >
             {isSettled ? (
-              date > new Date().toISOString().split("T")[0] ? (
+              date > todayStr ? (
                 <>
                   <span className="font-bold shrink-0">⏳ Committed Hold:</span>
                   <span>Will deduct balance now even though date is in the future.</span>

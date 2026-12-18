@@ -18,7 +18,14 @@ import {
   CategoryManagerSheet,
   type CategoryItem,
 } from "@/components/category-manager-sheet";
-import { sortCategoriesByOrder } from "@/lib/utils";
+import {
+  addDaysToDateString,
+  formatCalendarDate,
+  getDaysInCalendarMonth,
+  getJakartaDateParts,
+  getJakartaToday,
+  sortCategoriesByOrder,
+} from "@/lib/utils";
 
 export interface BudgetCategory {
   id: string;
@@ -64,7 +71,7 @@ export function BudgetsClient({
   };
 
   const getDefaultEndDate = () => {
-    const lastDay = new Date(initialYear, initialMonth, 0).getDate();
+    const lastDay = getDaysInCalendarMonth(initialYear, initialMonth);
     return `${initialYear}-${String(initialMonth).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
   };
 
@@ -87,8 +94,7 @@ export function BudgetsClient({
   };
 
   const setPreset = (preset: "month" | "30days" | "14days") => {
-    const now = new Date();
-    const todayStr = now.toISOString().split("T")[0];
+    const todayStr = getJakartaToday();
 
     if (preset === "month") {
       setFormData((prev) => ({
@@ -97,20 +103,16 @@ export function BudgetsClient({
         endDate: getDefaultEndDate(),
       }));
     } else if (preset === "30days") {
-      const future = new Date(now);
-      future.setDate(future.getDate() + 30);
       setFormData((prev) => ({
         ...prev,
         startDate: todayStr,
-        endDate: future.toISOString().split("T")[0],
+        endDate: addDaysToDateString(todayStr, 30),
       }));
     } else if (preset === "14days") {
-      const future = new Date(now);
-      future.setDate(future.getDate() + 14);
       setFormData((prev) => ({
         ...prev,
         startDate: todayStr,
-        endDate: future.toISOString().split("T")[0],
+        endDate: addDaysToDateString(todayStr, 14),
       }));
     }
   };
@@ -127,8 +129,8 @@ export function BudgetsClient({
     router.push(`/budgets?month=${newMonth}&year=${newYear}`);
   };
 
-  const monthName = new Date(initialYear, initialMonth - 1).toLocaleString(
-    "default",
+  const monthName = formatCalendarDate(
+    `${initialYear}-${String(initialMonth).padStart(2, "0")}-01`,
     { month: "long" },
   );
 
@@ -139,7 +141,7 @@ export function BudgetsClient({
       return;
     }
 
-    if (new Date(formData.endDate) < new Date(formData.startDate)) {
+    if (formData.endDate < formData.startDate) {
       setError("End date must be on or after start date.");
       return;
     }
@@ -177,16 +179,17 @@ export function BudgetsClient({
   const totalBudget = initialBudgets.reduce((sum, b) => sum + b.amount, 0);
   const totalSpent = initialBudgets.reduce((sum, b) => sum + b.spent, 0);
 
-  // Compute days left in the selected month (midnight normalized)
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const currentMonth = now.getMonth() + 1;
-  const currentYear = now.getFullYear();
-  const lastDayOfMonth = new Date(initialYear, initialMonth, 0).getDate();
+  // Compute days left in the selected month in Asia/Jakarta
+  const {
+    month: currentMonth,
+    year: currentYear,
+    day: currentDay,
+  } = getJakartaDateParts();
+  const lastDayOfMonth = getDaysInCalendarMonth(initialYear, initialMonth);
 
   let daysLeft = 0;
   if (initialYear === currentYear && initialMonth === currentMonth) {
-    daysLeft = Math.max(0, lastDayOfMonth - now.getDate());
+    daysLeft = Math.max(0, lastDayOfMonth - currentDay);
   } else if (
     initialYear > currentYear ||
     (initialYear === currentYear && initialMonth > currentMonth)

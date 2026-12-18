@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
-import { adjustAccountBalanceAtomic } from '@/app/actions/transactions';
+import { payRecurringBillAtomic } from '@/lib/transactions/ledger-rpcs';
 import {
   createRecurringBillSchema,
   updateRecurringBillSchema,
@@ -200,61 +200,7 @@ export async function payRecurringBill(id: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
-  const { data: bill, error: fetchErr } = await supabase
-    .from('recurring_bills')
-    .select('*')
-    .eq('id', id)
-    .eq('user_id', user.id)
-    .single();
-
-  if (fetchErr || !bill) throw new Error('Recurring bill not found');
-
-  // Verify account still exists and belongs to user
-  await assertAccountOwnership(supabase, bill.account_id, user.id);
-  await assertCategoryOwnership(supabase, bill.category_id, user.id);
-
-  const today = new Date();
-  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-
-  // 1. Create transaction in transactions table
-  await supabase.from('transactions').insert({
-    user_id: user.id,
-    account_id: bill.account_id,
-    category_id: bill.category_id,
-    type: 'expense',
-    amount: bill.amount,
-    transaction_date: todayStr,
-    note: `Bill Paid: ${bill.name}${bill.note ? ` - ${bill.note}` : ''}`,
-  });
-
-  // 2. Update account balance atomically
-  await adjustAccountBalanceAtomic(supabase, bill.account_id, -Number(bill.amount), user.id);
-
-  // 3. Compute next due date based on frequency
-  const currentDueDate = new Date(bill.next_due_date + 'T00:00:00');
-  const nextDueDate = new Date(currentDueDate);
-
-  if (bill.frequency === 'weekly') {
-    nextDueDate.setDate(nextDueDate.getDate() + 7);
-  } else if (bill.frequency === 'yearly') {
-    nextDueDate.setFullYear(nextDueDate.getFullYear() + 1);
-  } else {
-    // Monthly (default)
-    nextDueDate.setMonth(nextDueDate.getMonth() + 1);
-  }
-
-  const nextDueStr = `${nextDueDate.getFullYear()}-${String(nextDueDate.getMonth() + 1).padStart(2, '0')}-${String(nextDueDate.getDate()).padStart(2, '0')}`;
-
-  // 4. Update bill
-  await supabase
-    .from('recurring_bills')
-    .update({
-      last_paid_date: todayStr,
-      next_due_date: nextDueStr,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', id)
-    .eq('user_id', user.id);
+  await payRecurringBillAtomic(supabase, id);
 
   revalidatePath('/');
   revalidatePath('/transactions');

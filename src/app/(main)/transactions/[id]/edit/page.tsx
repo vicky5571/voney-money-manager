@@ -23,6 +23,7 @@ import {
   formatCurrency,
   sortCategoriesByOrder,
   saveCategoryOrder,
+  getJakartaToday,
   cn,
 } from "@/lib/utils";
 
@@ -412,7 +413,7 @@ export default function EditTransactionPage() {
               </label>
               <p className="text-[11px] text-gray-400 mt-0.5">
                 {isSettled
-                  ? date > new Date().toISOString().split("T")[0]
+                  ? date > getJakartaToday()
                     ? "Future Hold: Deduct wallet funds immediately upon saving"
                     : "Update wallet balance immediately upon saving"
                   : "Pending Settle: Keep wallet untouched until settled manually"}
@@ -441,14 +442,14 @@ export default function EditTransactionPage() {
             className={cn(
               "p-2.5 rounded-xl text-xs flex items-center gap-2 border transition-all",
               isSettled
-                ? date > new Date().toISOString().split("T")[0]
+                ? date > getJakartaToday()
                   ? "bg-purple-50 text-purple-800 border-purple-200/70"
                   : "bg-emerald-50 text-emerald-800 border-emerald-200/70"
                 : "bg-amber-50 text-amber-800 border-amber-200/70"
             )}
           >
             {isSettled ? (
-              date > new Date().toISOString().split("T")[0] ? (
+              date > getJakartaToday() ? (
                 <>
                   <span className="font-bold shrink-0">⏳ Committed Hold:</span>
                   <span>Will deduct balance now even though date is in the future.</span>

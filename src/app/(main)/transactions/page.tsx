@@ -23,7 +23,13 @@ import {
   ChevronRight,
   Download,
 } from "lucide-react";
-import { formatDate, formatCurrency, cn } from "@/lib/utils";
+import {
+  formatDate,
+  formatCurrency,
+  formatCalendarDate,
+  getJakartaDateParts,
+  cn,
+} from "@/lib/utils";
 
 type Transaction = {
   id: string;
@@ -76,9 +82,9 @@ function mapRaw(t: Record<string, unknown>): Transaction {
 }
 
 export default function TransactionsPage() {
-  const now = new Date();
-  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
-  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+  const jakartaNow = getJakartaDateParts();
+  const [selectedMonth, setSelectedMonth] = useState(jakartaNow.month);
+  const [selectedYear, setSelectedYear] = useState(jakartaNow.year);
 
   const monthKey = `${selectedMonth}-${selectedYear}`;
   const {
@@ -329,10 +335,10 @@ export default function TransactionsPage() {
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      const monthLabel = new Date(
-        selectedYear,
-        selectedMonth - 1,
-      ).toLocaleString("default", { month: "short", year: "numeric" });
+      const monthLabel = formatCalendarDate(
+        `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-01`,
+        { month: "short", year: "numeric" },
+      );
       a.href = url;
       a.download = `transactions-${monthLabel.replace(" ", "-")}.csv`;
       a.click();
@@ -435,8 +441,8 @@ export default function TransactionsPage() {
     {},
   );
 
-  const monthName = new Date(selectedYear, selectedMonth - 1).toLocaleString(
-    "default",
+  const monthName = formatCalendarDate(
+    `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-01`,
     { month: "long" },
   );
 

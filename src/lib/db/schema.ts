@@ -27,6 +27,7 @@ export const accounts = pgTable('accounts', {
   balance: decimal('balance', { precision: 12, scale: 2 }).notNull().default('0'),
   sortOrder: integer('sort_order').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
 
 /**

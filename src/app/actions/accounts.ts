@@ -6,6 +6,7 @@ import {
   createAccountSchema,
   updateAccountSchema,
 } from "@/lib/validations/account";
+import { getJakartaToday } from "@/lib/utils";
 
 export async function getAccounts() {
   const supabase = await createClient();
@@ -238,7 +239,7 @@ export async function adjustAccountBalance(
     throw new Error("Failed to resolve category for adjustment");
   }
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = getJakartaToday();
   const adjustmentNote =
     note?.trim() ||
     `Balance adjustment (${diff > 0 ? "+" : "-"}${Math.abs(diff).toFixed(2)})`;

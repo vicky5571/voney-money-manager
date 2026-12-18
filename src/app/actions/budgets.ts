@@ -3,6 +3,15 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { createBudgetSchema } from "@/lib/validations/budget";
+import {
+  addDaysToDateString,
+  diffCalendarDays,
+  formatCalendarDate,
+  getJakartaDateParts,
+  getJakartaMonthRange,
+  getJakartaToday,
+  parseCalendarDateParts,
+} from "@/lib/utils";
 
 export interface BudgetCategory {
   id: string;
@@ -71,12 +80,8 @@ export async function getBudgets(
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  const now = new Date();
-  const targetMonth = month ?? now.getMonth() + 1;
-  const targetYear = year ?? now.getFullYear();
-
-  const firstOfMonth = `${targetYear}-${String(targetMonth).padStart(2, "0")}-01`;
-  const lastOfMonth = `${targetYear}-${String(targetMonth).padStart(2, "0")}-${new Date(targetYear, targetMonth, 0).getDate()}`;
+  const { startDate: firstOfMonth, endDate: lastOfMonth } =
+    getJakartaMonthRange(month, year);
 
   // Fetch budgets that overlap with the selected month or range
   const { data: budgets, error: budgetsError } = await supabase
@@ -216,18 +221,14 @@ export async function getBudgetDetail(id: string): Promise<BudgetDetailResult> {
   const remaining = budgetAmount - totalSpent;
   const percentage = budgetAmount > 0 ? (totalSpent / budgetAmount) * 100 : 100;
 
-  // Build daily timeline from start_date to end_date
-  const startDate = new Date(budget.start_date);
-  const endDate = new Date(budget.end_date);
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const todayStr = new Date().toISOString().split("T")[0];
+  // Build daily timeline from start_date to end_date without timezone drift
+  const todayStr = getJakartaToday();
 
   const dateList: string[] = [];
-  const curr = new Date(startDate);
-  while (curr <= endDate) {
-    dateList.push(curr.toISOString().split("T")[0]);
-    curr.setDate(curr.getDate() + 1);
+  let cursor = budget.start_date;
+  while (cursor <= budget.end_date && dateList.length < 3660) {
+    dateList.push(cursor);
+    cursor = addDaysToDateString(cursor, 1);
   }
 
   const totalDays = Math.max(1, dateList.length);
@@ -248,10 +249,7 @@ export async function getBudgetDetail(id: string): Promise<BudgetDetailResult> {
   }
 
   const daysElapsed = Math.min(totalDays, Math.max(1, todayIndex + 1));
-  const daysRemaining = Math.max(
-    0,
-    Math.ceil((endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)),
-  );
+  const daysRemaining = Math.max(0, diffCalendarDays(todayStr, budget.end_date));
   const dailySafeSpend =
     daysRemaining > 0 ? Math.max(0, Math.round(remaining / daysRemaining)) : 0;
 
@@ -272,8 +270,7 @@ export async function getBudgetDetail(id: string): Promise<BudgetDetailResult> {
   for (let i = 0; i < dateList.length; i++) {
     const dStr = dateList[i];
     const dayNum = i + 1;
-    const dObj = new Date(dStr);
-    const label = dObj.toLocaleDateString("en-US", {
+    const label = formatCalendarDate(dStr, {
       month: "short",
       day: "numeric",
     });
@@ -365,9 +362,10 @@ export async function createBudget(formData: {
   )
     throw new Error("Category access denied");
 
-  const startD = new Date(valid.startDate);
-  const month = startD.getMonth() + 1;
-  const year = startD.getFullYear();
+  const startParts = parseCalendarDateParts(valid.startDate);
+  const fallbackParts = getJakartaDateParts();
+  const month = startParts?.month ?? fallbackParts.month;
+  const year = startParts?.year ?? fallbackParts.year;
 
   const { error } = await supabase.from("budgets").insert({
     user_id: user.id,
@@ -421,9 +419,10 @@ export async function updateBudget(
   )
     throw new Error("Category access denied");
 
-  const startD = new Date(valid.startDate);
-  const month = startD.getMonth() + 1;
-  const year = startD.getFullYear();
+  const startParts = parseCalendarDateParts(valid.startDate);
+  const fallbackParts = getJakartaDateParts();
+  const month = startParts?.month ?? fallbackParts.month;
+  const year = startParts?.year ?? fallbackParts.year;
 
   const { error } = await supabase
     .from("budgets")

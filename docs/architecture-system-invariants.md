@@ -14,11 +14,11 @@ Voney is a high-performance, mobile-first personal financial management web appl
 | **UI Library** | React | 19.2.8 | Concurrent features, Server Actions integration |
 | **Styling** | Tailwind CSS | v4.x (@tailwindcss/postcss) | CSS variables, Emerald primary theme, dark-mode ready |
 | **State Management** | Zustand | ^5.0.15 | In-memory cache + optimistic mutation store |
-| **Database** | PostgreSQL | Supabase Hosted | Direct pooling connection via `postgres.js` |
-| **ORM** | Drizzle ORM | ^0.45.2 (`drizzle-kit ^0.31`) | Schema at `src/lib/db/schema.ts` |
-| **Authentication** | Supabase Auth | `@supabase/ssr` (^0.12.4) | Cookie-based session validation & RLS enforcement |
+| **Database** | PostgreSQL | Supabase Hosted | Runtime access via `@supabase/ssr` (PostgREST + RPCs); admin/seed scripts via `postgres` |
+| **Schema & Migrations** | SQL + Drizzle Types | `supabase/migrations/*.sql` + `drizzle-orm ^0.45.2` | Custom SQL runner (`scripts/migrate.ts`); `schema.ts` provides SSOT domain types |
+| **Authentication** | Supabase Auth | `@supabase/ssr` (^0.12.4) | Cookie-based session validation (`src/proxy.ts`) & RLS enforcement |
 | **Validation** | Zod | ^4.4.3 | Strict input validation schemas in `src/lib/validations/` |
-| **Animations** | Motion & GSAP | `motion ^13.1.1` | Smooth gesture animations, sheet transitions, micro-interactions |
+| **Animations** | Motion | `motion ^13.1.1` | Gesture animations, sheet transitions, micro-interactions |
 | **Charts** | Recharts | ^3.10.1 | Financial health, spending breakdown, budget gauges |
 | **Mobile Shell** | Capacitor | `@capacitor/core ^8.5.0` | Native Android build integration, haptics, status bar |
 | **Test Runner** | Node Test + tsx | `tsx --test` | Sub-second execution (<500ms) with zero compilation overhead |
@@ -73,13 +73,17 @@ src/
    - `src/components/accounts-client.tsx` (883 lines)
    - `src/app/(main)/transactions/page.tsx` (726 lines)
    - `src/app/(main)/add/page.tsx` (661 lines)
+   - `src/components/profile-client.tsx` (660 lines)
    - `src/components/category-manager-sheet.tsx` (658 lines)
    - `src/components/recurring-bills-client.tsx` (596 lines)
    - `src/app/(main)/transactions/[id]/edit/page.tsx` (536 lines)
    - `src/components/financial-health-card.tsx` (520 lines)
    - `src/lib/offline-sync.ts` (508 lines)
    - `src/components/budgets-client.tsx` (508 lines)
-   - `src/components/profile-client.tsx` (464 lines)
+   - `src/app/actions/budgets.ts` (463 lines)
+   - `src/lib/store/use-app-store.ts` (463 lines)
+   - `src/app/actions/dashboard.ts` (457 lines)
+   - `src/components/category-grid.tsx` (453 lines)
 
 ---
 
@@ -90,7 +94,7 @@ Strict boundary enforcement separates **Global Master Data** (unscoped system de
 | Entity | Storage Table | Scoping / Ownership | Cascade Lifecycle | Soft Delete? | Key Indexes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **User** | `users` | Root Auth Entity | `id` referenced by all child tables | No | PK (`id`), Unique (`email`) |
-| **Account** | `accounts` | User Scoped (`user_id`) | `ON DELETE CASCADE` from `users.id` | No | PK (`id`), FK (`user_id`) |
+| **Account** | `accounts` | User Scoped (`user_id`) | `ON DELETE CASCADE` from `users.id` | Yes (`deleted_at`) | PK (`id`), FK (`user_id`), `idx_accounts_deleted_null` |
 | **Category (System)** | `categories` | Global Master Data (`user_id = NULL`, `is_default = true`) | Shared across all users; read-only | No | PK (`id`) |
 | **Category (Custom)** | `categories` | User Scoped (`user_id`) | `ON DELETE CASCADE` from `users.id` | No | PK (`id`), FK (`user_id`) |
 | **Transaction** | `transactions` | User Scoped (`user_id`) | `user_id` CASCADE, `account_id` CASCADE, `category_id` RESTRICT | Yes (`deleted_at`) | `idx_transactions_user_date_desc`<br>`idx_transactions_user_created_desc`<br>`idx_transactions_user_deleted` |
@@ -135,9 +139,9 @@ Strict boundary enforcement separates **Global Master Data** (unscoped system de
 - Sync Trigger: Automatically invoked when network reconnection (`online` event) occurs or when user opens the app (`initOfflineSyncListeners()`).
 
 ### 3. Server Action & Database Layer
-- Direct connection via PostgreSQL connection string (`DATABASE_URL`) to Supabase.
-- All Server Actions authenticate requests with `@supabase/ssr` cookies before executing Drizzle ORM operations, preventing cross-tenant data contamination.
-- Direct database credentials are never bundled into client javascript.
+- Runtime Server Actions authenticate requests via `@supabase/ssr` cookies and query Supabase PostgREST / PostgreSQL RPCs (`supabase.rpc(...)`) under Row-Level Security (RLS).
+- Multi-step balance/ledger updates and `SECURITY DEFINER` RPCs must execute atomically and verify `auth.uid()`.
+- Direct `DATABASE_URL` (`postgres`) connections are reserved for `scripts/migrate.ts` and `scripts/seed*.ts`; database credentials are never bundled into client JavaScript.
 
 ---
 
