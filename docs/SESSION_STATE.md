@@ -8,7 +8,7 @@
 
 **Date:** 2026-12-18  
 **Active Branch:** `vicky`  
-**Deployment Status:** **CODE & LOCAL TESTS COMPLETE; VERIFIED LOCALLY — VERCEL `DATABASE_URL` (`:6543`) & REMOTE MIGRATIONS `0011` / `0012` PENDING DEPLOY**
+**Deployment Status:** **REMOTE MIGRATIONS `0011` / `0012` APPLIED (`2026-12-18T15:26:56Z`); LOCAL BUILD & TESTS GREEN — VERCEL `DATABASE_URL` (`:6543`) & LIVE DEPLOY VERIFICATION PENDING**
 
 ---
 
@@ -27,9 +27,10 @@
 
 ## Pending / Next Pickup Instructions
 
-1. **Remote Deployment & Migration (Coordinated — Blocking Live Deploy):**
-   - **Vercel Runtime Env Prerequisite:** Set `DATABASE_URL` in Vercel **Production & Preview** environment variables to Supabase's Supavisor **transaction pooler** connection string (`port 6543`, `?pgbouncer=true` / `prepare: false` supported). Never use direct `:5432` in serverless runtime.
-   - Deploy the updated Next.js app to Vercel alongside running `npm run db:migrate` against the target Supabase database (`0011` drops the legacy 3-arg `increment_account_balance` overload; `0012` adds transactional RPCs).
+1. **Remote Deployment & Live RLS Verification (Verify Runtime Parity):**
+   - `public._migrations` on the configured database already has `0001`–`0012` applied (`0011` at `2026-12-18T15:26:55.120Z`, `0012` at `2026-12-18T15:26:56.175Z`).
+   - **Vercel Runtime Env Prerequisite:** Confirm `DATABASE_URL` in Vercel **Production & Preview** environment variables uses Supabase's Supavisor **transaction pooler** connection string (`port 6543`, `?pgbouncer=true` / `prepare: false` supported). Never use direct `:5432` in serverless runtime.
+   - Confirm live Vercel deployment is on `1bd8b31` (`e23b6ac` Hybrid Drizzle + `0011`/`0012` callers).
    - Verify live cross-tenant isolation against staging/test Supabase via `npx tsx --env-file=.env.local --test src/lib/__tests__/rls.test.ts` (requires `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `DATABASE_URL`).
-2. **Ongoing Refactor Backlog (Warn-Only in `drift:check`):**
-   - Remaining god files `>250 LOC` in `docs/architecture-system-invariants.md` (`dashboard-client.tsx`, `transactions.ts`, `accounts-client.tsx`, etc.) remain slated for Strangler Pattern decomposition.
+2. **Remaining Issues Backlog (`docs/audit-remaining-issues.md`):**
+   - See `docs/audit-remaining-issues.md` for the full prioritized audit (`P1`: CRUD Zod validation & discarded errors, `deleted_at` soft-delete inconsistency, `offline-sync.ts`/`use-app-store.ts` test gaps; `P2`–`P3`: client float math, hardcoded demo credentials, `README.md` drift, and `26` god files `>250 LOC` including `dashboard-client.tsx`, `transactions.ts`, `accounts-client.tsx`).
