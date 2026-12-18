@@ -132,16 +132,16 @@ if (rawHtmlMatches.length > 0) {
 
 const directDbInUiOrActions = findPatternMatches(
   srcUiAndAppFiles,
-  /\bDATABASE_URL\b|from\s+["']postgres["']/,
+  /\bDATABASE_URL\b|from\s+["']postgres["']|from\s+["']@\/lib\/db(?:\/index)?["']/,
 );
 if (directDbInUiOrActions.length > 0) {
   fail(
-    `Found direct DATABASE_URL or postgres import in src/app or src/components:\n${directDbInUiOrActions
+    `Found direct DATABASE_URL, postgres, or raw @/lib/db import in src/app or src/components:\n${directDbInUiOrActions
       .map((m) => `${m.file}:${m.line}: ${m.text}`)
       .join("\n")}`,
   );
 } else {
-  pass("No direct DATABASE_URL or postgres imports in src/app or src/components");
+  pass("No direct DATABASE_URL, postgres, or raw @/lib/db imports in src/app or src/components");
 }
 
 const utcDateSplitMatches = findPatternMatches(
@@ -204,8 +204,24 @@ const COORDINATOR_FILES = [
   { file: "src/proxy.ts", hardFail: true },
   { file: "src/app/(main)/page.tsx", hardFail: true },
   { file: "src/app/actions/recurring.ts", hardFail: true },
+  { file: "src/app/actions/dashboard.ts", hardFail: true },
+  { file: "src/app/actions/budgets.ts", hardFail: true },
+  { file: "src/app/actions/accounts.ts", hardFail: true },
   { file: "src/lib/accounts/adjust-balance.ts", hardFail: true },
+  { file: "src/lib/accounts/adjust-balance-tx.ts", hardFail: true },
   { file: "src/lib/transactions/ledger-rpcs.ts", hardFail: true },
+  { file: "src/lib/transactions/balance-math.ts", hardFail: true },
+  { file: "src/lib/transactions/tx-writes.ts", hardFail: true },
+  { file: "src/lib/db/pool-options.ts", hardFail: true },
+  { file: "src/lib/db/auth-db.ts", hardFail: true },
+  { file: "src/lib/db/predicates.ts", hardFail: true },
+  { file: "src/lib/db/monthly-summary.ts", hardFail: true },
+  { file: "src/lib/db/budget-mappers.ts", hardFail: true },
+  { file: "src/lib/db/dashboard-formatters.ts", hardFail: true },
+  { file: "src/lib/db/dashboard-queries.ts", hardFail: true },
+  { file: "src/lib/db/dashboard-analytics.ts", hardFail: true },
+  { file: "src/lib/db/health-analytics.ts", hardFail: true },
+  { file: "src/lib/db/budget-analytics.ts", hardFail: true },
   { file: "src/lib/auth/redirect.ts", hardFail: true },
   { file: "src/lib/hooks/use-offline-queue-count.ts", hardFail: true },
   // Tracked legacy god-files slated for Strangler Pattern extraction

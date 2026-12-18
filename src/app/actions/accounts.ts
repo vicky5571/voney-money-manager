@@ -6,6 +6,8 @@ import {
   createAccountSchema,
   updateAccountSchema,
 } from "@/lib/validations/account";
+import { withAuthDb } from "@/lib/db/auth-db";
+import { adjustAccountBalanceInTx } from "@/lib/accounts/adjust-balance-tx";
 import { getJakartaToday } from "@/lib/utils";
 
 export async function getAccounts() {
@@ -19,6 +21,7 @@ export async function getAccounts() {
     .from("accounts")
     .select("*")
     .eq("user_id", user.id)
+    .is("deleted_at", null)
     .order("sort_order", { ascending: true });
 
   if (error) throw error;
@@ -105,7 +108,8 @@ export async function deleteAccount(id: string) {
   const { data: accounts } = await supabase
     .from("accounts")
     .select("id")
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .is("deleted_at", null);
 
   if (accounts && accounts.length <= 1) {
     throw new Error("You must have at least one account");
@@ -166,109 +170,20 @@ export async function adjustAccountBalance(
     throw new Error("Please enter a valid balance");
   }
 
-  // 1. Get account
-  const { data: account, error: accFetchError } = await supabase
-    .from("accounts")
-    .select("id, name, balance")
-    .eq("id", accountId)
-    .eq("user_id", user.id)
-    .single();
+  const result = await withAuthDb(user.id, (tx) =>
+    adjustAccountBalanceInTx(tx, user.id, {
+      accountId,
+      newBalance,
+      note,
+      today: getJakartaToday(),
+    }),
+  );
 
-  if (accFetchError || !account) {
-    throw new Error("Account not found");
+  if (result.adjusted) {
+    revalidatePath("/accounts");
+    revalidatePath("/transactions");
+    revalidatePath("/");
   }
 
-  const currentBalance = Number(account.balance);
-  const diff = Number((newBalance - currentBalance).toFixed(2));
-
-  // No change needed
-  if (Math.abs(diff) < 0.005) {
-    return { adjusted: false, difference: 0, newBalance };
-  }
-
-  const type: "income" | "expense" = diff > 0 ? "income" : "expense";
-  const amount = Math.abs(diff);
-
-  // 2. Find or create Adjustment category
-  let categoryId: string | null = null;
-  const { data: existingCat } = await supabase
-    .from("categories")
-    .select("id")
-    .or(`user_id.eq.${user.id},is_default.eq.true`)
-    .eq("type", type)
-    .ilike("name", "%Adjustment%")
-    .limit(1)
-    .maybeSingle();
-
-  if (existingCat) {
-    categoryId = existingCat.id;
-  } else {
-    // Attempt to create a user category for Adjustment
-    const { data: newCat, error: catError } = await supabase
-      .from("categories")
-      .insert({
-        user_id: user.id,
-        name: "Balance Adjustment",
-        icon: "SlidersHorizontal",
-        color: "#64748B",
-        type,
-        is_default: false,
-        sort_order: 99,
-      })
-      .select("id")
-      .maybeSingle();
-
-    if (!catError && newCat) {
-      categoryId = newCat.id;
-    } else {
-      // Fallback to "Other" or "Other Income"
-      const fallbackName = type === "expense" ? "Other" : "Other Income";
-      const { data: fallbackCat } = await supabase
-        .from("categories")
-        .select("id")
-        .or(`user_id.eq.${user.id},is_default.eq.true`)
-        .eq("type", type)
-        .ilike("name", fallbackName)
-        .limit(1)
-        .single();
-      categoryId = fallbackCat?.id ?? null;
-    }
-  }
-
-  if (!categoryId) {
-    throw new Error("Failed to resolve category for adjustment");
-  }
-
-  const today = getJakartaToday();
-  const adjustmentNote =
-    note?.trim() ||
-    `Balance adjustment (${diff > 0 ? "+" : "-"}${Math.abs(diff).toFixed(2)})`;
-
-  // 3. Create the adjustment transaction
-  const { error: txError } = await supabase.from("transactions").insert({
-    user_id: user.id,
-    account_id: account.id,
-    category_id: categoryId,
-    type,
-    amount,
-    note: adjustmentNote,
-    transaction_date: today,
-  });
-
-  if (txError) throw txError;
-
-  // 4. Update the account balance
-  const { error: accUpdateError } = await supabase
-    .from("accounts")
-    .update({ balance: newBalance })
-    .eq("id", account.id)
-    .eq("user_id", user.id);
-
-  if (accUpdateError) throw accUpdateError;
-
-  revalidatePath("/accounts");
-  revalidatePath("/transactions");
-  revalidatePath("/");
-
-  return { adjusted: true, difference: diff, newBalance };
+  return result;
 }

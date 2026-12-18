@@ -8,10 +8,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
+import { eq } from 'drizzle-orm';
+import { withAuthDb } from '@/lib/db/auth-db';
+import { accounts } from '@/lib/db/schema';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const databaseUrl = process.env.DATABASE_URL;
 
 describe('Supabase RLS & increment_account_balance RPC isolation', () => {
   it(
@@ -210,6 +214,62 @@ describe('Supabase RLS & increment_account_balance RPC isolation', () => {
           p_transaction_date: '2026-12-18',
         });
         assert.ok(crossTenantUpdateTx.error, 'cross-tenant update_transaction must fail');
+      } finally {
+        if (userAId) await admin.auth.admin.deleteUser(userAId);
+        if (userBId) await admin.auth.admin.deleteUser(userBId);
+      }
+    },
+  );
+
+  it(
+    'enforces Supabase RLS inside Drizzle withAuthDb transactions',
+    {
+      skip:
+        !url || !anon || !serviceRoleKey || !databaseUrl
+          ? 'requires Supabase env vars and DATABASE_URL'
+          : false,
+    },
+    async () => {
+      const admin = createClient(url!, serviceRoleKey!, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      });
+      const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const emailA = `drizzle-rls-a-${suffix}@example.com`;
+      const emailB = `drizzle-rls-b-${suffix}@example.com`;
+      const password = 'TestPassword123!';
+      let userAId: string | undefined;
+      let userBId: string | undefined;
+
+      try {
+        const [{ data: uA }, { data: uB }] = await Promise.all([
+          admin.auth.admin.createUser({ email: emailA, password, email_confirm: true }),
+          admin.auth.admin.createUser({ email: emailB, password, email_confirm: true }),
+        ]);
+        userAId = uA.user?.id;
+        userBId = uB.user?.id;
+        assert.ok(userAId && userBId);
+
+        const { data: accB } = await admin
+          .from('accounts')
+          .select('id')
+          .eq('user_id', userBId)
+          .limit(1)
+          .single();
+        assert.ok(accB);
+
+        const leakedRows = await withAuthDb(userAId, (tx) =>
+          tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, accB.id)),
+        );
+        assert.equal(leakedRows.length, 0);
+
+        const updatedRows = await withAuthDb(userAId, (tx) =>
+          tx
+            .update(accounts)
+            .set({ name: 'Hijacked' })
+            .where(eq(accounts.id, accB.id))
+            .returning({ id: accounts.id }),
+        );
+        assert.equal(updatedRows.length, 0);
       } finally {
         if (userAId) await admin.auth.admin.deleteUser(userAId);
         if (userBId) await admin.auth.admin.deleteUser(userBId);

@@ -6,7 +6,16 @@ Format: `[YYYY-MM-DD] <type>(<scope>): <description>` with Spec/Plan/Refs/Verifi
 
 ## [2026-12-18]
 
-- `chore(workflow)`: adapt `vrello-up` agentic governance, drift prevention, and session continuity stack for Voney
+- `feat(db,actions)`: implement Hybrid Drizzle ORM architecture (`ADR-0002`, Option 2 / Scope 3)
+  - Configured Supavisor-safe pooling in `src/lib/db/pool-options.ts` and `src/lib/db/index.ts` (`prepare: false`, `max: 3`, `idle_timeout: 20`, `connect_timeout: 15`, lazy `getDb()` + non-prod HMR singleton) and added `src/lib/db/auth-db.ts` (`withAuthDb` setting transaction-local `authenticated` role + JWT claims for native RLS).
+  - Extracted shared transfer/category/active-tx predicates (`src/lib/db/predicates.ts`) and unified monthly cashflow aggregator (`src/lib/db/monthly-summary.ts`).
+  - Migrated `createTransaction`, `settleTransaction`, `deleteTransaction` (`src/app/actions/transactions.ts`) and `adjustAccountBalance` (`src/app/actions/accounts.ts`) to atomic single-transaction Drizzle writes via `src/lib/transactions/{balance-math,tx-writes}.ts` and `src/lib/accounts/adjust-balance-tx.ts`, adding `.is("deleted_at", null)` guards on `getAccounts()` and `deleteAccount()`.
+  - Migrated `getDashboardData` (`src/app/actions/dashboard.ts`), `getMonthSummary` & `getMonthFinancialHealth` (`src/app/actions/transactions.ts`), and `getBudgets` & `getBudgetDetail` (`src/app/actions/budgets.ts`) to typed SQL aggregations via `src/lib/db/{budget-mappers,dashboard-formatters,dashboard-queries,dashboard-analytics,health-analytics,budget-analytics}.ts` (all `<= 250 LOC`).
+  - Added `withAuthDb` cross-tenant RLS test (`src/lib/__tests__/rls.test.ts`), enforced `@/lib/db` import ban in `src/app`/`src/components` + LOC limits in `scripts/drift-check.ts`, and updated `AGENTS.md`, `docs/architecture-system-invariants.md`, and `docs/SESSION_STATE.md`.
+  - Spec/ADR/Plan: `docs/adr/0002-hybrid-drizzle-architecture.md` | `docs/superpowers/specs/2026-12-18-hybrid-drizzle-design.md` | `docs/superpowers/plans/2026-12-18-hybrid-drizzle-architecture.md` | `docs/handovers/2026-12-18-hybrid-drizzle-architecture.md`
+  - Verification: `npm run drift:check` (`0` violations), `npm run test:smoke` (`11` passed), `npm test` (`52` passed, `0` failed, `3` env-gated skipped in `rls.test.ts`), `npm run lint` (`0` errors), `npm run build:check` (`0` errors), `npm run build` (passed).
+
+- `chore(workflow)`: adapt `vrello-up` agentic governance, drift prevention, and session continuity stack for Voney (`125b585`)
   - Updated `AGENTS.md` (and linked `GEMINI.md -> AGENTS.md`) with mandatory session-start protocol, planning-only mode, planning checkpoints (`Draft -> Show -> Ask -> Wait -> Proceed`), architectural/business reasoning gates, and Voney's Supabase SSR/RLS stack invariants.
   - Added `docs/SESSION_STATE.md`, `docs/business-context.md`, `docs/adr/README.md`, `docs/adr/0001-harden-increment-account-balance.md`, updated `docs/superpowers/specs/README.md` & `docs/superpowers/plans/README.md`, and created `CHANGELOG.md`.
   - Added `scripts/drift-check.ts` and `package.json` scripts (`drift:check`, `build:check`, `typecheck`, `test:smoke`).

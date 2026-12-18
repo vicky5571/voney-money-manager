@@ -8,34 +8,29 @@
 
 **Date:** 2026-12-18  
 **Active Branch:** `vicky`  
-**Last Committed Work:** `b7410dc` — `fix(security): harden balance/ledger RPCs, auth redirects, SW caching, React hooks, and Jakarta dates` (**CODE & UNIT/CONTRACT TESTS COMPLETE; MIGRATIONS `0011` & `0012` NOT YET APPLIED TO REMOTE SUPABASE**)  
-**Uncommitted Drafts in Working Tree:**
-- `docs/superpowers/specs/2026-12-18-hybrid-drizzle-design.md` (`Draft — Pending User Review`)
-- `docs/superpowers/plans/2026-12-18-hybrid-drizzle-architecture.md` (Draft plan paired with the design spec above; NOT approved or started)
-- `.serena/project.yml` (Pre-existing local Serena config edit; keep separate when committing)
+**Deployment Status:** **CODE & LOCAL TESTS COMPLETE; VERIFIED LOCALLY — VERCEL `DATABASE_URL` (`:6543`) & REMOTE MIGRATIONS `0011` / `0012` PENDING DEPLOY**  
+**Working Tree Note:** `.serena/project.yml` is a pre-existing local Serena config edit excluded from feature commits.
 
 ---
 
 ## Completed Recently (`2026-12-18`)
 
-1. **AGENTS.md & Governance Port from `vrello-up`:**
-   - Adapted full `vrello-up` session-start protocol, planning checkpoints, planning-only mode, architectural reasoning protocol, `docs/SESSION_STATE.md`, `docs/business-context.md`, `docs/adr/`, `CHANGELOG.md`, `scripts/drift-check.ts`, and `package.json` verification scripts (`drift:check`, `build:check`, `test:smoke`) for Voney's Next.js + Supabase SSR/RLS stack.
-2. **Handover Backlog & RPC Hardening (`b7410dc`):**
-   - `supabase/migrations/0011_harden_increment_account_balance.sql` (2-arg `auth.uid()` RPC, `'NaN'::numeric` guard, `deleted_at IS NULL`, `PUBLIC`/`anon`/`service_role` revoked).
-   - `supabase/migrations/0012_transactional_ledger_rpcs.sql` (`create_transfer`, `pay_recurring_bill`, `update_transaction` atomic `SECURITY DEFINER` RPCs).
-   - `src/lib/accounts/adjust-balance.ts` & `src/lib/transactions/ledger-rpcs.ts` + caller updates in `transactions.ts` and `recurring.ts`.
-   - Resolved all 5 `react-hooks/set-state-in-effect` ESLint errors via `src/lib/hooks/use-offline-queue-count.ts`, `useSyncExternalStore`, and `<Suspense>`-wrapped `useSearchParams`.
-   - Added `sanitizeRedirectPath` (`src/lib/auth/redirect.ts`) in `src/app/auth/callback/route.ts` and hardened `public/sw.js` (`voney-static-v2`, static-only caching, `CLEAR_USER_CACHES` sign-out purge).
-   - Centralized `Asia/Jakarta` calendar helpers in `src/lib/utils.ts` and eliminated server-UTC date-boundary drift across actions, pages, store, and components.
+1. **Hybrid Drizzle ORM Architecture (`ADR-0002`, Option 2 / Scope 3):**
+   - **Supavisor Pool & RLS Wrapper (`Task 1`):** Created `src/lib/db/pool-options.ts` (`prepare: false`, `max: 3`, `idle_timeout: 20`, `connect_timeout: 15`), refactored `src/lib/db/index.ts` (lazy `getDb()` + Proxy `db` with non-prod `globalThis` HMR singleton so importing without `DATABASE_URL` in tests/builds never crashes at module load), and added `src/lib/db/auth-db.ts` (`withAuthDb` / `executeWithAuthDb` injecting transaction-local `authenticated` role + JWT claims).
+   - **Shared Predicates & Monthly Summary (`Task 2`):** Added `src/lib/db/predicates.ts` (`notTransferSql`, `isCategoryAccessible`, `isTransferRecord`, `activeUserTxWhere`) and `src/lib/db/monthly-summary.ts` (`computeMonthlyCashflowFromBuckets`, `getMonthlyCashflowInTx`).
+   - **Atomic Single-Transaction Writes (`Task 3`):** Added `src/lib/transactions/balance-math.ts`, `src/lib/transactions/tx-writes.ts`, and `src/lib/accounts/adjust-balance-tx.ts`. Rewired `createTransaction`, `settleTransaction`, `deleteTransaction` (`src/app/actions/transactions.ts`) and `adjustAccountBalance` (`src/app/actions/accounts.ts`) to execute atomically inside `withAuthDb`. Added `.is("deleted_at", null)` to `getAccounts()` and `deleteAccount()`'s account count query.
+   - **SQL-Aggregated Analytical Reads (`Task 4`):** Added `src/lib/db/budget-mappers.ts`, `src/lib/db/dashboard-formatters.ts`, `src/lib/db/dashboard-queries.ts`, `src/lib/db/dashboard-analytics.ts`, `src/lib/db/health-analytics.ts`, and `src/lib/db/budget-analytics.ts` (all `<= 250 LOC`). Rewired `getDashboardData`, `getMonthSummary`, `getMonthFinancialHealth`, `getBudgets`, and `getBudgetDetail` to `withAuthDb` while preserving exported TypeScript contracts. Shrank `dashboard.ts` (`53 LOC`), `budgets.ts` (`233 LOC`), `accounts.ts` (`189 LOC`), and `transactions.ts` (`444 LOC`).
+   - **RLS Test, Drift Enforcement & Docs (`Task 5`):** Added env-gated `withAuthDb` cross-tenant isolation test to `src/lib/__tests__/rls.test.ts`, enforced no raw `@/lib/db` imports in `src/app`/`src/components` + registered all new `<= 250 LOC` modules in `scripts/drift-check.ts`, and synced `AGENTS.md`, `docs/architecture-system-invariants.md`, and `CHANGELOG.md`.
+2. **Previous Commits (`125b585`, `b7410dc`):**
+   - Ported `vrello-up` governance/drift checks (`125b585`) and hardened `0011`/`0012` SQL RPCs, React 19 hooks, auth redirect sanitization, static-only `sw.js`, and `Asia/Jakarta` calendar helpers (`b7410dc`).
 
 ---
 
 ## Pending / Next Pickup Instructions
 
-1. **Remote Deployment & Migration (Coordinated):**
-   - Deploy the updated Next.js app to Vercel alongside running `npm run db:migrate` against the target Supabase database (`0011` drops the legacy 3-arg `increment_account_balance` overload).
-   - Verify cross-tenant isolation against staging/test Supabase via `npx tsx --env-file=.env.local --test src/lib/__tests__/rls.test.ts` (requires `SUPABASE_SERVICE_ROLE_KEY`).
-2. **Uncommitted Hybrid Drizzle Draft:**
-   - Review `docs/superpowers/specs/2026-12-18-hybrid-drizzle-design.md` with the user (via planning checkpoints) before approving or implementing any Drizzle write/read changes.
-3. **Ongoing Refactor Backlog (Warn-Only in `drift:check`):**
-   - God files >250 LOC listed in `docs/architecture-system-invariants.md` (`dashboard-client.tsx`, `transactions.ts`, `accounts-client.tsx`, etc.) remain slated for Strangler Pattern decomposition.
+1. **Remote Deployment & Migration (Coordinated — Blocking Live Deploy):**
+   - **Vercel Runtime Env Prerequisite:** Set `DATABASE_URL` in Vercel **Production & Preview** environment variables to Supabase's Supavisor **transaction pooler** connection string (`port 6543`, `?pgbouncer=true` / `prepare: false` supported). Never use direct `:5432` in serverless runtime.
+   - Deploy the updated Next.js app to Vercel alongside running `npm run db:migrate` against the target Supabase database (`0011` drops the legacy 3-arg `increment_account_balance` overload; `0012` adds transactional RPCs).
+   - Verify live cross-tenant isolation against staging/test Supabase via `npx tsx --env-file=.env.local --test src/lib/__tests__/rls.test.ts` (requires `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `DATABASE_URL`).
+2. **Ongoing Refactor Backlog (Warn-Only in `drift:check`):**
+   - Remaining god files `>250 LOC` in `docs/architecture-system-invariants.md` (`dashboard-client.tsx`, `transactions.ts`, `accounts-client.tsx`, etc.) remain slated for Strangler Pattern decomposition.

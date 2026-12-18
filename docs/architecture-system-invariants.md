@@ -14,7 +14,7 @@ Voney is a high-performance, mobile-first personal financial management web appl
 | **UI Library** | React | 19.2.8 | Concurrent features, Server Actions integration |
 | **Styling** | Tailwind CSS | v4.x (@tailwindcss/postcss) | CSS variables, Emerald primary theme, dark-mode ready |
 | **State Management** | Zustand | ^5.0.15 | In-memory cache + optimistic mutation store |
-| **Database** | PostgreSQL | Supabase Hosted | Runtime access via `@supabase/ssr` (PostgREST + RPCs); admin/seed scripts via `postgres` |
+| **Database** | PostgreSQL | Supabase Hosted | Hybrid runtime: Drizzle `withAuthDb` over Supavisor (`:6543`, `prepare: false`) + `@supabase/ssr` (auth, CRUD, `0012` RPCs); admin/seed scripts via `postgres` |
 | **Schema & Migrations** | SQL + Drizzle Types | `supabase/migrations/*.sql` + `drizzle-orm ^0.45.2` | Custom SQL runner (`scripts/migrate.ts`); `schema.ts` provides SSOT domain types |
 | **Authentication** | Supabase Auth | `@supabase/ssr` (^0.12.4) | Cookie-based session validation (`src/proxy.ts`) & RLS enforcement |
 | **Validation** | Zod | ^4.4.3 | Strict input validation schemas in `src/lib/validations/` |
@@ -45,9 +45,11 @@ src/
 ├── constants/                   # Static categories, defaults, and system metadata
 ├── lib/
 │   ├── __tests__/               # High-speed unit tests (tsx --test)
-│   ├── db/                      # Drizzle instance (`index.ts`) & database schema (`schema.ts`)
+│   ├── accounts/                # Transaction-scoped balance adjustment helpers
+│   ├── db/                      # Supavisor pool (`index.ts`), RLS tx wrapper (`auth-db.ts`), predicates, analytics & schema (`schema.ts`)
 │   ├── store/                   # Zustand client state store (`use-app-store.ts`)
 │   ├── supabase/                # SSR server client & browser client factories
+│   ├── transactions/            # Single-tx write handlers, balance math & RPC callers
 │   ├── validations/             # Zod input schemas (account, auth, budget, recurring, tx)
 │   ├── financial-health.ts      # Deterministic score & savings forecast calculation engine
 │   ├── offline-sync.ts          # LocalStorage queue, dead-letter queue & background sync
@@ -69,7 +71,7 @@ src/
 3. **Strangler Pattern on God Files**:
    Coordinator components and actions must remain under ~250 lines. The following identified monolithic files are slated for modular strangler extraction:
    - `src/components/dashboard-client.tsx` (1,184 lines)
-   - `src/app/actions/transactions.ts` (933 lines)
+   - `src/app/actions/transactions.ts` (444 lines — shrunken from 933 lines; remaining reads/exports still pending extraction)
    - `src/components/accounts-client.tsx` (883 lines)
    - `src/app/(main)/transactions/page.tsx` (726 lines)
    - `src/app/(main)/add/page.tsx` (661 lines)
@@ -80,10 +82,9 @@ src/
    - `src/components/financial-health-card.tsx` (520 lines)
    - `src/lib/offline-sync.ts` (508 lines)
    - `src/components/budgets-client.tsx` (508 lines)
-   - `src/app/actions/budgets.ts` (463 lines)
    - `src/lib/store/use-app-store.ts` (463 lines)
-   - `src/app/actions/dashboard.ts` (457 lines)
    - `src/components/category-grid.tsx` (453 lines)
+   *(Extracted below 250 LOC limit: `src/app/actions/dashboard.ts` at 53 lines, `src/app/actions/budgets.ts` at 233 lines, `src/app/actions/accounts.ts` at 189 lines, `src/app/actions/recurring.ts` at 209 lines.)*
 
 ---
 
@@ -139,9 +140,11 @@ Strict boundary enforcement separates **Global Master Data** (unscoped system de
 - Sync Trigger: Automatically invoked when network reconnection (`online` event) occurs or when user opens the app (`initOfflineSyncListeners()`).
 
 ### 3. Server Action & Database Layer
-- Runtime Server Actions authenticate requests via `@supabase/ssr` cookies and query Supabase PostgREST / PostgreSQL RPCs (`supabase.rpc(...)`) under Row-Level Security (RLS).
+- Runtime Server Actions authenticate requests via `@supabase/ssr` `supabase.auth.getUser()`, then route work by workload (`ADR-0002`):
+  - **Hybrid Drizzle (`withAuthDb`)**: Analytical queries (`dashboard.ts`, `budgets.ts` reads, `getMonthSummary`, `getMonthFinancialHealth`) and multi-step single-transaction mutations (`createTransaction`, `settleTransaction`, `deleteTransaction`, `adjustAccountBalance`) run via `withAuthDb(user.id, fn)` (`src/lib/db/auth-db.ts`) over Supavisor (`:6543`, `prepare: false`, `max: 3`), injecting transaction-local `authenticated` role + JWT claims so PostgreSQL RLS enforces tenant isolation. Never import raw `db` (`@/lib/db`) in Server Actions or UI components.
+  - **`@supabase/ssr` & 1-RTT SQL RPCs**: Auth callbacks/session checks, simple single-table CRUD (`categories.ts`, `recurring.ts` CRUD, `accounts.ts` CRUD, `budgets.ts` CUD, `transactions.ts` paginated/export reads), and hardened `SECURITY DEFINER` RPCs (`0011`/`0012` for `createTransfer`, `payRecurringBill`, `updateTransaction`) stay on `@supabase/ssr`.
 - Multi-step balance/ledger updates and `SECURITY DEFINER` RPCs must execute atomically and verify `auth.uid()`.
-- Direct `DATABASE_URL` (`postgres`) connections are reserved for `scripts/migrate.ts` and `scripts/seed*.ts`; database credentials are never bundled into client JavaScript.
+- Direct `DATABASE_URL` (`postgres`) connections are reserved for `scripts/migrate.ts`, `scripts/seed*.ts`, and the internal pool inside `src/lib/db/index.ts`; database credentials are never bundled into client JavaScript, and `drizzle-kit push` remains forbidden.
 
 ---
 

@@ -3,17 +3,21 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { createHash } from "node:crypto";
-import {
-  calculateFinancialHealth,
-  type FinancialHealthResult,
-} from "@/lib/financial-health";
+import type { FinancialHealthResult } from "@/lib/financial-health";
 import { createTransactionSchema } from "@/lib/validations/transaction";
-import { adjustAccountBalanceAtomic } from "@/lib/accounts/adjust-balance";
+import { withAuthDb } from "@/lib/db/auth-db";
+import { getMonthFinancialHealthInTx } from "@/lib/db/health-analytics";
+import { getMonthlyCashflowInTx } from "@/lib/db/monthly-summary";
+import {
+  createTransactionInTx,
+  deleteTransactionInTx,
+  settleTransactionInTx,
+} from "@/lib/transactions/tx-writes";
 import {
   createTransferAtomic,
   updateTransactionAtomic,
 } from "@/lib/transactions/ledger-rpcs";
-import { getJakartaMonthRange, getJakartaToday } from "@/lib/utils";
+import { getJakartaMonthRange } from "@/lib/utils";
 
 export type { FinancialHealthResult };
 
@@ -35,42 +39,6 @@ function sanitizeSearch(raw?: string): string | null {
   const trimmed = raw.trim().slice(0, 50);
   if (!trimmed) return null;
   return trimmed.replace(/[%_\\]/g, "\\$&");
-}
-
-/** Verify account belongs to user (IDOR prevention) */
-async function assertAccountOwnership(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  accountId: string,
-  userId: string,
-) {
-  const { data, error } = await supabase
-    .from("accounts")
-    .select("id")
-    .eq("id", accountId)
-    .eq("user_id", userId)
-    .single();
-  if (error || !data) throw new Error("Account not found or access denied");
-}
-
-/** Verify category is default or owned by user */
-async function assertCategoryOwnership(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  categoryId: string,
-  userId: string,
-) {
-  const { data, error } = await supabase
-    .from("categories")
-    .select("id, user_id, is_default")
-    .eq("id", categoryId)
-    .single();
-  if (error || !data) throw new Error("Category not found");
-  const row = data as unknown as {
-    user_id: string | null;
-    is_default: boolean;
-  };
-  if (row.user_id !== null && row.user_id !== userId && !row.is_default) {
-    throw new Error("Category not found or access denied");
-  }
 }
 
 export async function getTransactions({
@@ -181,58 +149,14 @@ export async function getMonthSummary(month: number, year: number) {
   if (!user) throw new Error("Not authenticated");
 
   const { startDate, endDate } = getJakartaMonthRange(month, year);
-
-  const isTransfer = (t: { note?: string | null; categories?: unknown }) => {
-    const cat = Array.isArray(t.categories) ? t.categories[0] : t.categories;
-    const catName = (cat as { name?: string } | null)?.name?.toLowerCase();
-    return (
-      catName === "transfer" ||
-      (typeof t.note === "string" &&
-        (t.note.startsWith("Transfer to") ||
-          t.note.startsWith("Transfer from")))
-    );
-  };
-
-  const getCatScope = (t: { categories?: unknown }): string => {
-    const cat = Array.isArray(t.categories) ? t.categories[0] : t.categories;
-    return (cat as { scope?: string } | null)?.scope || "personal";
-  };
-
-  const { data, error } = await supabase
-    .from("transactions")
-    .select("type, amount, note, categories ( * )")
-    .eq("user_id", user.id)
-    .is("deleted_at", null)
-    .gte("transaction_date", startDate)
-    .lte("transaction_date", endDate);
-
-  if (error) throw error;
-
-  const personalData = (data ?? []).filter(
-    (t) => !isTransfer(t) && getCatScope(t) !== "business",
+  const summary = await withAuthDb(user.id, (tx) =>
+    getMonthlyCashflowInTx(tx, user.id, startDate, endDate),
   );
-  const businessData = (data ?? []).filter(
-    (t) => !isTransfer(t) && getCatScope(t) === "business",
-  );
-
-  const personalIncome = personalData
-    .filter((t) => t.type === "income")
-    .reduce((s, t) => s + Number(t.amount), 0);
-  const expense = personalData
-    .filter((t) => t.type === "expense")
-    .reduce((s, t) => s + Number(t.amount), 0);
-
-  const businessRev = businessData
-    .filter((t) => t.type === "income")
-    .reduce((s, t) => s + Number(t.amount), 0);
-  const businessExp = businessData
-    .filter((t) => t.type === "expense")
-    .reduce((s, t) => s + Number(t.amount), 0);
-  const businessNetProfit = businessRev - businessExp;
-
-  const income = personalIncome + (businessNetProfit > 0 ? businessNetProfit : 0);
-
-  return { income, expense, net: income - expense };
+  return {
+    income: summary.effectiveIncome,
+    expense: summary.personalExpense,
+    net: summary.net,
+  };
 }
 
 export async function getMonthFinancialHealth(month: number, year: number) {
@@ -242,97 +166,9 @@ export async function getMonthFinancialHealth(month: number, year: number) {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  const { startDate, endDate } = getJakartaMonthRange(month, year);
-
-  const isTransfer = (t: { note?: string | null; categories?: unknown }) => {
-    const cat = Array.isArray(t.categories) ? t.categories[0] : t.categories;
-    const catName = (cat as { name?: string } | null)?.name?.toLowerCase();
-    return (
-      catName === "transfer" ||
-      (typeof t.note === "string" &&
-        (t.note.startsWith("Transfer to") ||
-          t.note.startsWith("Transfer from")))
-    );
-  };
-
-  const getCatScope = (t: { categories?: unknown }): string => {
-    const cat = Array.isArray(t.categories) ? t.categories[0] : t.categories;
-    return (cat as { scope?: string } | null)?.scope || "personal";
-  };
-
-  // 1. Get transactions
-  const { data: txs } = await supabase
-    .from("transactions")
-    .select("type, amount, note, categories ( * )")
-    .eq("user_id", user.id)
-    .is("deleted_at", null)
-    .gte("transaction_date", startDate)
-    .lte("transaction_date", endDate);
-
-  const personalTxs = (txs ?? []).filter(
-    (t) => !isTransfer(t) && getCatScope(t) !== "business",
+  return withAuthDb(user.id, (tx) =>
+    getMonthFinancialHealthInTx(tx, user.id, month, year),
   );
-  const businessTxs = (txs ?? []).filter(
-    (t) => !isTransfer(t) && getCatScope(t) === "business",
-  );
-
-  const personalIncome = personalTxs
-    .filter((t) => t.type === "income")
-    .reduce((s, t) => s + Number(t.amount), 0);
-  const expense = personalTxs
-    .filter((t) => t.type === "expense")
-    .reduce((s, t) => s + Number(t.amount), 0);
-
-  const businessRev = businessTxs
-    .filter((t) => t.type === "income")
-    .reduce((s, t) => s + Number(t.amount), 0);
-  const businessExp = businessTxs
-    .filter((t) => t.type === "expense")
-    .reduce((s, t) => s + Number(t.amount), 0);
-  const businessNetProfit = businessRev - businessExp;
-
-  const income = personalIncome + (businessNetProfit > 0 ? businessNetProfit : 0);
-
-  // 2. Total account balance
-  const { data: accounts } = await supabase
-    .from("accounts")
-    .select("balance")
-    .eq("user_id", user.id);
-  const totalBalance =
-    accounts?.reduce((sum, acc) => sum + Number(acc.balance), 0) ?? 0;
-
-  // 3. Budgets for this month
-  const { data: budgets } = await supabase
-    .from("budgets")
-    .select("amount")
-    .eq("user_id", user.id)
-    .lte("start_date", endDate)
-    .gte("end_date", startDate);
-  const totalBudget =
-    budgets?.reduce((sum, b) => sum + Number(b.amount), 0) ?? 0;
-
-  // 4. Overdue recurring bills
-  const { data: recurringBills } = await supabase
-    .from("recurring_bills")
-    .select("next_due_date")
-    .eq("user_id", user.id)
-    .eq("is_active", true);
-
-  const todayStr = getJakartaToday();
-  const hasOverdueBills = (recurringBills ?? []).some(
-    (b) => b.next_due_date < todayStr,
-  );
-
-  return calculateFinancialHealth({
-    income,
-    expense,
-    totalBalance,
-    totalBudget,
-    totalBudgetSpent: expense,
-    hasOverdueBills,
-    month,
-    year,
-  });
 }
 
 export async function getTransactionCounts(
@@ -454,73 +290,20 @@ export async function createTransaction(formData: {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  // Zod validation (strict - prevents negative/Huge/overflow)
   const parsed = createTransactionSchema.safeParse(formData);
-  if (!parsed.success)
+  if (!parsed.success) {
     throw new Error(parsed.error.issues[0]?.message || "Invalid input");
-  const valid = parsed.data;
-
-  // IDOR: verify FK ownership
-  await assertAccountOwnership(supabase, valid.account_id, user.id);
-  await assertCategoryOwnership(supabase, valid.category_id, user.id);
-
-  // Idempotency check: if an ID was supplied, check if already created (e.g. network dropped before client received 200 OK)
-  if (valid.id) {
-    const { data: existing } = await supabase
-      .from("transactions")
-      .select("id")
-      .eq("id", valid.id)
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (existing) {
-      // Transaction was already committed in a prior request; return success immediately to prevent double deduction
-      return { success: true, id: existing.id };
-    }
   }
 
-  const isSettled = valid.is_settled ?? true;
-
-  const insertPayload: Record<string, unknown> = {
-    user_id: user.id,
-    type: valid.type,
-    amount: valid.amount,
-    category_id: valid.category_id,
-    account_id: valid.account_id,
-    transaction_date: valid.transaction_date,
-    note: valid.note || null,
-    is_settled: isSettled,
-  };
-
-  if (valid.id) {
-    insertPayload.id = valid.id;
-  }
-
-  const { data: inserted, error } = await supabase
-    .from("transactions")
-    .insert(insertPayload)
-    .select("id")
-    .single();
-
-  if (error) {
-    // Catch unique constraint violation (code 23505) if a concurrent retry inserted with the same id
-    if (valid.id && (error.code === "23505" || error.message?.includes("duplicate key"))) {
-      return { success: true, id: valid.id };
-    }
-    throw error;
-  }
-
-  // Update account balance atomically only if settled
-  if (isSettled) {
-    const delta = valid.type === "income" ? valid.amount : -valid.amount;
-    await adjustAccountBalanceAtomic(supabase, valid.account_id, delta);
-  }
+  const result = await withAuthDb(user.id, (tx) =>
+    createTransactionInTx(tx, user.id, parsed.data),
+  );
 
   revalidatePath("/");
   revalidatePath("/transactions");
   revalidatePath("/accounts");
 
-  return { success: true, id: (inserted?.id || valid.id) as string };
+  return result;
 }
 
 export async function settleTransaction(id: string) {
@@ -530,39 +313,15 @@ export async function settleTransaction(id: string) {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  const { data: transaction, error: fetchErr } = await supabase
-    .from("transactions")
-    .select("id, type, amount, account_id, is_settled")
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .is("deleted_at", null)
-    .single();
-
-  if (fetchErr || !transaction) throw new Error("Transaction not found");
-  if (transaction.is_settled) return { success: true };
-
-  const { error: updateErr } = await supabase
-    .from("transactions")
-    .update({
-      is_settled: true,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", id)
-    .eq("user_id", user.id);
-
-  if (updateErr) throw updateErr;
-
-  const delta =
-    transaction.type === "income"
-      ? Number(transaction.amount)
-      : -Number(transaction.amount);
-  await adjustAccountBalanceAtomic(supabase, transaction.account_id, delta);
+  const result = await withAuthDb(user.id, (tx) =>
+    settleTransactionInTx(tx, user.id, id),
+  );
 
   revalidatePath("/");
   revalidatePath("/transactions");
   revalidatePath("/accounts");
 
-  return { success: true };
+  return result;
 }
 
 export async function updateTransaction(
@@ -630,43 +389,7 @@ export async function deleteTransaction(id: string) {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  // Get transaction to reverse balance
-  const { data: transaction } = await supabase
-    .from("transactions")
-    .select("type, amount, account_id, is_settled")
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .is("deleted_at", null)
-    .maybeSingle();
-  if (!transaction) {
-    // Already deleted or not found — revalidate paths and return gracefully
-    revalidatePath("/");
-    revalidatePath("/transactions");
-    revalidatePath("/accounts");
-    return;
-  }
-
-  // Soft delete (audit + restore)
-  const { error } = await supabase
-    .from("transactions")
-    .update({ deleted_at: new Date().toISOString() })
-    .eq("id", id)
-    .eq("user_id", user.id);
-
-  if (error) throw error;
-
-  // Reverse balance atomically only if it was settled
-  if (transaction.is_settled !== false) {
-    const reverseDelta =
-      transaction.type === "income"
-        ? -Number(transaction.amount)
-        : Number(transaction.amount);
-    await adjustAccountBalanceAtomic(
-      supabase,
-      transaction.account_id,
-      reverseDelta,
-    );
-  }
+  await withAuthDb(user.id, (tx) => deleteTransactionInTx(tx, user.id, id));
 
   revalidatePath("/");
   revalidatePath("/transactions");

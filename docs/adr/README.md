@@ -22,3 +22,4 @@ Example: `0001-harden-increment-account-balance.md`
 | ADR | Date | Title | Status |
 | :--- | :--- | :--- | :--- |
 | [0001](./0001-harden-increment-account-balance.md) | 2026-12-18 | Harden `increment_account_balance` RPC & Remove Non-Atomic Fallback | Accepted & Implemented Locally (Migration `0011` pending remote deploy) |
+| [0002](./0002-hybrid-drizzle-architecture.md) | 2026-12-18 | Hybrid Drizzle ORM Architecture (`withAuthDb`) | Accepted & Implemented Locally (Vercel `DATABASE_URL` `:6543` + remote `db:migrate` pending deploy) |

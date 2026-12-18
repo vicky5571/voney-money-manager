@@ -29,4 +29,4 @@ Every `YYYY-MM-DD-<slug>-design.md` spec MUST have a matching plan file (`YYYY-M
 | :--- | :--- | :--- |
 | 2026-12-18 | [2026-12-18-harden-increment-account-balance.md](./2026-12-18-harden-increment-account-balance.md) | Done Locally (Migration pending deploy) |
 | 2026-12-18 | [2026-12-18-handover-backlog-hardening.md](./2026-12-18-handover-backlog-hardening.md) | Done Locally (Migration pending deploy) |
-| 2026-12-18 | [2026-12-18-hybrid-drizzle-architecture.md](./2026-12-18-hybrid-drizzle-architecture.md) | Draft — Pending Spec Review |
+| 2026-12-18 | [2026-12-18-hybrid-drizzle-architecture.md](./2026-12-18-hybrid-drizzle-architecture.md) | Done Locally (Vercel `DATABASE_URL` `:6543` + remote deploy pending) |

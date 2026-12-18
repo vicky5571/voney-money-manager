@@ -26,4 +26,4 @@ YYYY-MM-DD-<feature-slug>-design.md
 | Date | Spec | Status |
 | :--- | :--- | :--- |
 | 2026-12-18 | [2026-12-18-harden-increment-account-balance-adr.md](./2026-12-18-harden-increment-account-balance-adr.md) *(legacy path for ADR-0001)* | Implemented Locally (DB migration pending deploy) |
-| 2026-12-18 | [2026-12-18-hybrid-drizzle-design.md](./2026-12-18-hybrid-drizzle-design.md) | Draft — Pending User Review |
+| 2026-12-18 | [2026-12-18-hybrid-drizzle-design.md](./2026-12-18-hybrid-drizzle-design.md) | Implemented Locally (Vercel `DATABASE_URL` `:6543` pending deploy) |

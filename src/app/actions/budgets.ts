@@ -3,13 +3,14 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { createBudgetSchema } from "@/lib/validations/budget";
+import { withAuthDb } from "@/lib/db/auth-db";
 import {
-  addDaysToDateString,
-  diffCalendarDays,
-  formatCalendarDate,
+  getBudgetDetailInTx,
+  getBudgetsInTx,
+} from "@/lib/db/budget-analytics";
+import {
   getJakartaDateParts,
   getJakartaMonthRange,
-  getJakartaToday,
   parseCalendarDateParts,
 } from "@/lib/utils";
 
@@ -82,75 +83,9 @@ export async function getBudgets(
 
   const { startDate: firstOfMonth, endDate: lastOfMonth } =
     getJakartaMonthRange(month, year);
-
-  // Fetch budgets that overlap with the selected month or range
-  const { data: budgets, error: budgetsError } = await supabase
-    .from("budgets")
-    .select(
-      `
-      id, amount, start_date, end_date, month, year,
-      categories ( id, name, icon, color )
-    `,
-    )
-    .eq("user_id", user.id)
-    .lte("start_date", lastOfMonth)
-    .gte("end_date", firstOfMonth)
-    .order("start_date", { ascending: true });
-
-  if (budgetsError) throw budgetsError;
-  if (!budgets || budgets.length === 0) return [];
-
-  // Find the earliest start_date and latest end_date among these budgets
-  const minStartDate = budgets.reduce(
-    (min, b) => (b.start_date < min ? b.start_date : min),
-    budgets[0].start_date,
+  return withAuthDb(user.id, (tx) =>
+    getBudgetsInTx(tx, user.id, firstOfMonth, lastOfMonth),
   );
-  const maxEndDate = budgets.reduce(
-    (max, b) => (b.end_date > max ? b.end_date : max),
-    budgets[0].end_date,
-  );
-
-  // Fetch all expense transactions in the bounding date range
-  const { data: transactions, error: txError } = await supabase
-    .from("transactions")
-    .select("category_id, amount, transaction_date")
-    .eq("user_id", user.id)
-    .is("deleted_at", null)
-    .eq("type", "expense")
-    .gte("transaction_date", minStartDate)
-    .lte("transaction_date", maxEndDate);
-
-  if (txError) throw txError;
-
-  const txList = transactions ?? [];
-
-  return budgets.map((b) => {
-    const category = (
-      Array.isArray(b.categories) ? b.categories[0] : b.categories
-    ) as BudgetCategory | null;
-    const catId = category?.id ?? "";
-
-    // Sum transactions matching this budget's category and date interval
-    const spent = txList
-      .filter(
-        (t) =>
-          t.category_id === catId &&
-          t.transaction_date >= b.start_date &&
-          t.transaction_date <= b.end_date,
-      )
-      .reduce((sum, t) => sum + Number(t.amount), 0);
-
-    return {
-      id: b.id,
-      amount: Number(b.amount),
-      startDate: b.start_date,
-      endDate: b.end_date,
-      month: b.month,
-      year: b.year,
-      category,
-      spent,
-    };
-  });
 }
 
 export async function getBudgetDetail(id: string): Promise<BudgetDetailResult> {
@@ -160,171 +95,7 @@ export async function getBudgetDetail(id: string): Promise<BudgetDetailResult> {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  // Fetch budget with category
-  const { data: budget, error: budgetError } = await supabase
-    .from("budgets")
-    .select(
-      `
-      id, amount, start_date, end_date, month, year,
-      categories ( id, name, icon, color )
-    `,
-    )
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .single();
-
-  if (budgetError || !budget) {
-    throw new Error("Budget not found");
-  }
-
-  const category = (
-    Array.isArray(budget.categories) ? budget.categories[0] : budget.categories
-  ) as BudgetCategory | null;
-  const catId = category?.id ?? "";
-
-  // Fetch transactions for this category within the budget date range
-  const { data: rawTxns, error: txError } = await supabase
-    .from("transactions")
-    .select(
-      `
-      id, type, amount, note, transaction_date,
-      accounts ( name )
-    `,
-    )
-    .eq("user_id", user.id)
-    .is("deleted_at", null)
-    .eq("category_id", catId)
-    .eq("type", "expense")
-    .gte("transaction_date", budget.start_date)
-    .lte("transaction_date", budget.end_date)
-    .order("transaction_date", { ascending: false });
-
-  if (txError) throw txError;
-
-  const transactions: BudgetTransactionItem[] = (rawTxns ?? []).map((t) => {
-    const acc = Array.isArray(t.accounts) ? t.accounts[0] : t.accounts;
-    return {
-      id: t.id,
-      type: t.type as "income" | "expense",
-      amount: Number(t.amount),
-      note: t.note,
-      transaction_date: t.transaction_date,
-      categoryName: category?.name ?? "Category",
-      categoryIcon: category?.icon ?? "Package",
-      categoryColor: category?.color ?? "#6B7280",
-      accountName: acc?.name,
-    };
-  });
-
-  const totalSpent = transactions.reduce((sum, t) => sum + t.amount, 0);
-  const budgetAmount = Number(budget.amount);
-  const remaining = budgetAmount - totalSpent;
-  const percentage = budgetAmount > 0 ? (totalSpent / budgetAmount) * 100 : 100;
-
-  // Build daily timeline from start_date to end_date without timezone drift
-  const todayStr = getJakartaToday();
-
-  const dateList: string[] = [];
-  let cursor = budget.start_date;
-  while (cursor <= budget.end_date && dateList.length < 3660) {
-    dateList.push(cursor);
-    cursor = addDaysToDateString(cursor, 1);
-  }
-
-  const totalDays = Math.max(1, dateList.length);
-
-  // Group transactions by date
-  const spentByDate: Record<string, number> = {};
-  for (const t of transactions) {
-    spentByDate[t.transaction_date] =
-      (spentByDate[t.transaction_date] || 0) + t.amount;
-  }
-
-  // Find index of today in dateList
-  let todayIndex = dateList.indexOf(todayStr);
-  if (todayIndex === -1) {
-    if (todayStr < dateList[0])
-      todayIndex = -1; // Before start
-    else todayIndex = dateList.length - 1; // After end
-  }
-
-  const daysElapsed = Math.min(totalDays, Math.max(1, todayIndex + 1));
-  const daysRemaining = Math.max(0, diffCalendarDays(todayStr, budget.end_date));
-  const dailySafeSpend =
-    daysRemaining > 0 ? Math.max(0, Math.round(remaining / daysRemaining)) : 0;
-
-  // Compute 3-line chart series
-  let runningActual = 0;
-  const chartData: BudgetChartDataPoint[] = [];
-
-  // Calculate actual total up to today
-  let spentUpToToday = 0;
-  for (let i = 0; i <= Math.min(todayIndex, dateList.length - 1); i++) {
-    if (i >= 0) {
-      spentUpToToday += spentByDate[dateList[i]] || 0;
-    }
-  }
-
-  const currentDailyRate = daysElapsed > 0 ? spentUpToToday / daysElapsed : 0;
-
-  for (let i = 0; i < dateList.length; i++) {
-    const dStr = dateList[i];
-    const dayNum = i + 1;
-    const label = formatCalendarDate(dStr, {
-      month: "short",
-      day: "numeric",
-    });
-
-    // 1. Recommended linear budget pace
-    const recommended = Math.round((budgetAmount / totalDays) * dayNum);
-
-    // 2. Actual cumulative spending
-    let actual: number | null = null;
-    if (i <= todayIndex) {
-      runningActual += spentByDate[dStr] || 0;
-      actual = runningActual;
-    }
-
-    // 3. Projected spending line
-    let projected: number | null = null;
-    if (todayIndex === -1) {
-      // Future budget not started yet
-      projected = Math.round((budgetAmount / totalDays) * dayNum);
-    } else if (i === todayIndex) {
-      // Connects with actual at today
-      projected = actual;
-    } else if (i > todayIndex) {
-      const daysAhead = i - todayIndex;
-      projected = Math.round(spentUpToToday + currentDailyRate * daysAhead);
-    }
-
-    chartData.push({
-      date: label,
-      rawDate: dStr,
-      recommended,
-      actual,
-      projected,
-    });
-  }
-
-  return {
-    id: budget.id,
-    amount: budgetAmount,
-    startDate: budget.start_date,
-    endDate: budget.end_date,
-    month: budget.month,
-    year: budget.year,
-    category,
-    spent: totalSpent,
-    remaining,
-    percentage,
-    totalDays,
-    daysElapsed,
-    daysRemaining,
-    dailySafeSpend,
-    chartData,
-    transactions,
-  };
+  return withAuthDb(user.id, (tx) => getBudgetDetailInTx(tx, user.id, id));
 }
 
 export async function createBudget(formData: {
