@@ -156,7 +156,6 @@ export async function settleTransactionInTx(
       and(
         eq(accounts.id, transaction.accountId),
         eq(accounts.userId, userId),
-        isNull(accounts.deletedAt),
       ),
     )
     .returning({ id: accounts.id });
@@ -210,7 +209,6 @@ export async function deleteTransactionInTx(
         and(
           eq(accounts.id, transaction.accountId),
           eq(accounts.userId, userId),
-          isNull(accounts.deletedAt),
         ),
       )
       .returning({ id: accounts.id });

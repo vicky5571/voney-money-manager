@@ -164,6 +164,7 @@ export async function fetchDashboardQueries(
       catScope: categories.scope,
       accId: accounts.id,
       accName: accounts.name,
+      accDeletedAt: accounts.deletedAt,
     })
     .from(transactions)
     .leftJoin(categories, eq(transactions.categoryId, categories.id))

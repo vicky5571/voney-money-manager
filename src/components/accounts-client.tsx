@@ -714,9 +714,19 @@ export function AccountsClient({
                     </button>
                   ) : (
                     <div className="space-y-3">
-                      <p className="text-sm text-center text-red-600 font-medium">
-                        Are you sure? This cannot be undone.
-                      </p>
+                      <div className="space-y-1.5 text-center">
+                        <p className="text-sm text-red-600 font-medium">
+                          This wallet will be archived and its active recurring bills will be deleted.
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          Past transactions will stay in your history labeled (Archived).
+                        </p>
+                        {selectedAccount && Number(selectedAccount.balance) !== 0 && (
+                          <p className="text-xs font-medium text-amber-700 bg-amber-50 rounded-lg px-3 py-1.5">
+                            Remaining balance ({formatCurrency(Number(selectedAccount.balance))}) will be removed from Total Balance.
+                          </p>
+                        )}
+                      </div>
                       <div className="flex gap-3">
                         <button
                           onClick={() => setShowDeleteConfirm(false)}

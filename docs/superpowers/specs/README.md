@@ -28,3 +28,4 @@ YYYY-MM-DD-<feature-slug>-design.md
 | 2026-12-18 | [2026-12-18-harden-increment-account-balance-adr.md](./2026-12-18-harden-increment-account-balance-adr.md) *(legacy path for ADR-0001)* | Implemented Locally (DB migration pending deploy) |
 | 2026-12-18 | [2026-12-18-hybrid-drizzle-design.md](./2026-12-18-hybrid-drizzle-design.md) | Implemented Locally (Vercel `DATABASE_URL` `:6543` pending deploy) |
 | 2026-12-18 | [2026-12-18-offline-sync-store-testability-design.md](./2026-12-18-offline-sync-store-testability-design.md) | Implemented Locally (Non-prod `test:rls` pending staging DB) |
+| 2026-12-19 | [2026-12-19-soft-delete-archive-accounts-design.md](./2026-12-19-soft-delete-archive-accounts-design.md) | Implemented Locally (Migration `0013` pending deploy) |

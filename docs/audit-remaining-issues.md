@@ -53,13 +53,10 @@ The two primary architectural/security issues—cross-tenant RPC tampering + non
   - `src/app/actions/auth.ts` (`66`–`102`): `updateUserProfile` validates `displayName.trim()` manually without Zod bounds and awaits `supabase.auth.updateUser({ data: { display_name: trimmed } })` (`85`–`87`) without checking the returned `{ error }`.
 - **Impact:** Malformed payloads bypass centralized validation contracts, failed reorder/auth-metadata updates silently claim success, and category updates revalidate a non-existent path.
 
-### P1-2: Soft-Delete (`deleted_at`) Inconsistency & Swallowed Read Error
+### P1-2: Soft-Delete (`deleted_at`) Inconsistency & Swallowed Read Error *(Resolved Locally — `ADR-0004`)*
 
-- **Evidence:**
-  - `src/app/actions/accounts.ts` (`deleteAccount`, `118`–`130`), `src/app/actions/budgets.ts` (`deleteBudget`, `217`–`233`), and `src/app/actions/recurring.ts` (`deleteRecurringBill`, `174`–`189`) execute physical `.delete()` operations despite soft-delete `deleted_at` columns added in `0005_heavy_rocks.sql`.
-  - `src/app/actions/recurring.ts` (`getRecurringBills`, `68`–`89`) omits `.is("deleted_at", null)` and swallows database query errors by returning `[]`.
-  - `src/app/actions/budgets.ts` (`updateBudget`, `198`–`209`) omits `.is("deleted_at", null)`.
-- **Impact:** Hard deletes permanently destroy ledger/history rows (`deleteAccount` deletes transactions directly) while other paths use soft-delete semantics; `getRecurringBills` silently masks DB outages as "no bills" and could surface soft-deleted rows if any exist.
+- **Status:** Soft-delete standardization across `accounts`, `budgets`, and `recurring_bills`, atomic `deleteAccountInTx` archiving (soft-deleting active `recurring_bills` while preserving `transactions`), migration `0013_archived_account_ledger_support.sql`, `tx-writes.ts` archived-account reconciliation, `(Archived)` display labels + edit-page option preservation, delete warning copy, and `getRecurringBills()` error propagation are **implemented and verified locally**.
+- **Remaining:** Apply `supabase/migrations/0013_archived_account_ledger_support.sql` via `npm run db:migrate` alongside Vercel deploy.
 
 ### P1-3: Critical Test Gaps & Non-Standard Test Wrappers *(Mostly Resolved — `ADR-0003`)*
 

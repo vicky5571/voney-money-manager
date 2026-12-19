@@ -209,6 +209,8 @@ const COORDINATOR_FILES = [
   { file: "src/app/actions/accounts.ts", hardFail: true },
   { file: "src/lib/accounts/adjust-balance.ts", hardFail: true },
   { file: "src/lib/accounts/adjust-balance-tx.ts", hardFail: true },
+  { file: "src/lib/accounts/account-label.ts", hardFail: true },
+  { file: "src/lib/accounts/delete-account-tx.ts", hardFail: true },
   { file: "src/lib/transactions/ledger-rpcs.ts", hardFail: true },
   { file: "src/lib/transactions/balance-math.ts", hardFail: true },
   { file: "src/lib/transactions/tx-writes.ts", hardFail: true },

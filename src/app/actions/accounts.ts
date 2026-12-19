@@ -8,6 +8,7 @@ import {
 } from "@/lib/validations/account";
 import { withAuthDb } from "@/lib/db/auth-db";
 import { adjustAccountBalanceInTx } from "@/lib/accounts/adjust-balance-tx";
+import { deleteAccountInTx } from "@/lib/accounts/delete-account-tx";
 import { getJakartaToday } from "@/lib/utils";
 
 export async function getAccounts() {
@@ -90,7 +91,8 @@ export async function updateAccount(
     .from("accounts")
     .update({ name: parsed.data.name, type: parsed.data.type })
     .eq("id", id)
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .is("deleted_at", null);
 
   if (error) throw error;
   revalidatePath("/accounts");
@@ -104,34 +106,15 @@ export async function deleteAccount(id: string) {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  // Check if this is the last account
-  const { data: accounts } = await supabase
-    .from("accounts")
-    .select("id")
-    .eq("user_id", user.id)
-    .is("deleted_at", null);
+  const result = await withAuthDb(user.id, (tx) =>
+    deleteAccountInTx(tx, user.id, id),
+  );
 
-  if (accounts && accounts.length <= 1) {
-    throw new Error("You must have at least one account");
-  }
-
-  // Delete all transactions in this account first
-  await supabase
-    .from("transactions")
-    .delete()
-    .eq("account_id", id)
-    .eq("user_id", user.id);
-
-  const { error } = await supabase
-    .from("accounts")
-    .delete()
-    .eq("id", id)
-    .eq("user_id", user.id);
-
-  if (error) throw error;
   revalidatePath("/accounts");
   revalidatePath("/");
   revalidatePath("/transactions");
+  revalidatePath("/recurring");
+  return result;
 }
 
 export async function reorderAccounts(orderedIds: string[]) {
@@ -146,7 +129,8 @@ export async function reorderAccounts(orderedIds: string[]) {
       .from("accounts")
       .update({ sort_order: index })
       .eq("id", id)
-      .eq("user_id", user.id),
+      .eq("user_id", user.id)
+      .is("deleted_at", null),
   );
 
   await Promise.all(updates);

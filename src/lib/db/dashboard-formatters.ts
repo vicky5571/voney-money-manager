@@ -1,4 +1,5 @@
 import { fromCents, toCents } from "@/lib/utils";
+import { formatAccountDisplayName } from "@/lib/accounts/account-label";
 import type { SortedExpenseCategory } from "./monthly-summary";
 import type { SpendingInsight } from "@/app/actions/dashboard";
 
@@ -117,6 +118,7 @@ export function mapRecentTransactions(
     catScope: string | null;
     accId: string | null;
     accName: string | null;
+    accDeletedAt: Date | string | null;
   }>,
 ) {
   return rows.map((r) => ({
@@ -136,7 +138,10 @@ export function mapRecentTransactions(
         }
       : null,
     accounts: r.accName
-      ? { id: r.accId ?? undefined, name: r.accName }
+      ? {
+          id: r.accId ?? undefined,
+          name: formatAccountDisplayName(r.accName, r.accDeletedAt),
+        }
       : null,
   }));
 }

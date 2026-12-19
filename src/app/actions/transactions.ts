@@ -18,6 +18,24 @@ import {
   updateTransactionAtomic,
 } from "@/lib/transactions/ledger-rpcs";
 import { getJakartaMonthRange } from "@/lib/utils";
+import { formatAccountDisplayName } from "@/lib/accounts/account-label";
+
+function normalizeAccountLabel<T>(row: T): T {
+  const rec = row as {
+    accounts?:
+      | { name?: string; deleted_at?: string | null }
+      | Array<{ name?: string; deleted_at?: string | null }>
+      | null;
+  };
+  const acc = rec.accounts;
+  if (!acc) return row;
+  const format = (a: { name?: string; deleted_at?: string | null }) =>
+    a.name ? { ...a, name: formatAccountDisplayName(a.name, a.deleted_at) } : a;
+  return {
+    ...row,
+    accounts: Array.isArray(acc) ? acc.map(format) : format(acc),
+  };
+}
 
 export type { FinancialHealthResult };
 
@@ -68,7 +86,7 @@ export async function getTransactions({
       `
       id, type, amount, note, transaction_date, is_settled, created_at,
       categories ( id, name, icon, color, scope ),
-      accounts ( id, name )
+      accounts ( id, name, deleted_at )
     `,
       { count: "exact" },
     )
@@ -135,7 +153,7 @@ export async function getTransactions({
   if (error) throw error;
 
   return {
-    transactions: data ?? [],
+    transactions: (data ?? []).map(normalizeAccountLabel),
     total: count ?? 0,
     hasMore: (count ?? 0) > page * limit,
   };
@@ -251,7 +269,7 @@ export async function getTransactionsForExport({
       `
       id, type, amount, note, transaction_date,
       categories ( name ),
-      accounts ( name )
+      accounts ( name, deleted_at )
     `,
     )
     .eq("user_id", user.id)
@@ -271,7 +289,7 @@ export async function getTransactionsForExport({
 
   const { data, error } = await query;
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map(normalizeAccountLabel);
 }
 
 export async function createTransaction(formData: {
@@ -372,7 +390,7 @@ export async function getTransactionById(id: string) {
 
   const { data, error } = await supabase
     .from("transactions")
-    .select("id, type, amount, note, transaction_date, is_settled, category_id, account_id")
+    .select("id, type, amount, note, transaction_date, is_settled, category_id, account_id, accounts ( id, name, deleted_at )")
     .eq("id", id)
     .eq("user_id", user.id)
     .is("deleted_at", null)

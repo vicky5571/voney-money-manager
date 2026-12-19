@@ -16,6 +16,7 @@ import {
 } from "@/app/actions/transactions";
 import { getCategories, reorderCategories } from "@/app/actions/categories";
 import { getAccounts } from "@/app/actions/accounts";
+import { formatAccountDisplayName } from "@/lib/accounts/account-label";
 import { CategoryGrid } from "@/components/category-grid";
 import { CategoryManagerSheet } from "@/components/category-manager-sheet";
 import { SpeedKeypad } from "@/components/speed-keypad";
@@ -64,6 +65,11 @@ export default function EditTransactionPage() {
   // Data
   const [categories, setCategories] = useState<Category[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [archivedAccount, setArchivedAccount] = useState<{
+    id: string;
+    name: string;
+    deleted_at: string;
+  } | null>(null);
   const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [showKeypad, setShowKeypad] = useState(true);
 
@@ -99,6 +105,30 @@ export default function EditTransactionPage() {
           setAmount(String(transaction.amount));
           setSelectedCategory(transaction.category_id);
           setSelectedAccount(transaction.account_id);
+          const txAccRaw = (
+            transaction as {
+              accounts?:
+                | { id?: string; name?: string; deleted_at?: string | null }
+                | Array<{ id?: string; name?: string; deleted_at?: string | null }>
+                | null;
+            }
+          ).accounts;
+          const rawAcc = Array.isArray(txAccRaw) ? txAccRaw[0] : txAccRaw;
+          if (
+            rawAcc &&
+            rawAcc.id &&
+            rawAcc.name &&
+            rawAcc.deleted_at &&
+            !(accs as Account[]).some((a) => a.id === rawAcc.id)
+          ) {
+            setArchivedAccount({
+              id: rawAcc.id,
+              name: rawAcc.name,
+              deleted_at: rawAcc.deleted_at,
+            });
+          } else {
+            setArchivedAccount(null);
+          }
           setDate(transaction.transaction_date);
           setNote(transaction.note || "");
           setIsSettled(transaction.is_settled !== undefined ? Boolean(transaction.is_settled) : true);
@@ -380,6 +410,14 @@ export default function EditTransactionPage() {
               {acc.name} ({formatCurrency(Number(acc.balance))})
             </option>
           ))}
+          {archivedAccount && (
+            <option value={archivedAccount.id}>
+              {formatAccountDisplayName(
+                archivedAccount.name,
+                archivedAccount.deleted_at,
+              )}
+            </option>
+          )}
         </select>
       </div>
 

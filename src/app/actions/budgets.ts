@@ -206,7 +206,8 @@ export async function updateBudget(
       year,
     })
     .eq("id", id)
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .is("deleted_at", null);
 
   if (error) throw error;
   revalidatePath("/budgets");
@@ -223,9 +224,10 @@ export async function deleteBudget(id: string) {
 
   const { error } = await supabase
     .from("budgets")
-    .delete()
+    .update({ deleted_at: new Date().toISOString() })
     .eq("id", id)
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .is("deleted_at", null);
 
   if (error) throw error;
   revalidatePath("/budgets");

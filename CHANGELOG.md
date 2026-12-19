@@ -4,6 +4,17 @@ Format: `[YYYY-MM-DD] <type>(<scope>): <description>` with Spec/Plan/Refs/Verifi
 
 ---
 
+## [2026-12-19]
+
+- `feat(accounts,budgets,recurring)`: standardize `deleted_at` soft-deletes and archive-only account deletion (`ADR-0004`, Option B)
+  - Added `supabase/migrations/0013_archived_account_ledger_support.sql` replacing `public.update_transaction` (identical signature, zero `p_user_id`, full `ADR-0001` hardening) to permit keeping or reversing `v_old_tx.account_id` when archived while rejecting reassignment into a different archived account.
+  - Added `src/lib/accounts/account-label.ts` (`8 LOC`) and `src/lib/accounts/delete-account-tx.ts` (`71 LOC`), and relaxed `isNull(accounts.deletedAt)` strictly on balance updates in `settleTransactionInTx` and `deleteTransactionInTx` (`createTransactionInTx` unchanged).
+  - Rewired `deleteAccount` to `withAuthDb` + `deleteAccountInTx` (locking active accounts `FOR UPDATE`, guarding last active account, soft-deleting active `recurring_bills`, preserving `transactions`, revalidating `/recurring`), converted `deleteBudget` and `deleteRecurringBill` to soft-delete, added `.is("deleted_at", null)` to `updateAccount`, `reorderAccounts`, `updateBudget`, `assertAccountOwnership`, `getRecurringBills`, and `updateRecurringBill`, and made `getRecurringBills` throw on DB error.
+  - Applied `formatAccountDisplayName` across `getTransactions`, `getTransactionsForExport`, `dashboard-queries.ts`/`dashboard-formatters.ts` (`recentTxRows`/`mapRecentTransactions`), and `budget-analytics.ts`; preserved archived `<option>` in `src/app/(main)/transactions/[id]/edit/page.tsx`; updated archive warning copy + non-zero balance notice in `src/components/accounts-client.tsx`; registered both new helpers in `scripts/drift-check.ts` (`hardFail: true`).
+  - Added `archived-account-migration.test.ts` (`3`), `account-label.test.ts` (`2`), `delete-account-tx.test.ts` (`3`), and `tx-writes-archived.test.ts` (`1`).
+  - Spec/ADR/Plan: `docs/adr/0004-soft-delete-archive-accounts.md` | `docs/superpowers/specs/2026-12-19-soft-delete-archive-accounts-design.md` | `docs/superpowers/plans/2026-12-19-soft-delete-archive-accounts.md` | `docs/handovers/2026-12-19-soft-delete-archive-accounts.md`
+  - Verification: `npm run drift:check` (`0` violations), `npm test` (`99` passed, `0` failed, `3` env-gated skipped in `rls.test.ts`), `npm run lint` (`0` errors), `npm run build:check` (`0` errors), `npm run build` (passed).
+
 ## [2026-12-18]
 
 - `refactor(offline,store,test)`: extract DI seams, fix offline/store bugs, migrate legacy tests, and gate destructive RLS tests (`ADR-0003`, Option B)

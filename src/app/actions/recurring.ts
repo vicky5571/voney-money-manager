@@ -35,6 +35,7 @@ async function assertAccountOwnership(
     .select('id')
     .eq('id', accountId)
     .eq('user_id', userId)
+    .is('deleted_at', null)
     .single();
   if (error || !data) throw new Error('Account not found or access denied');
 }
@@ -81,11 +82,11 @@ export async function getRecurringBills(): Promise<RecurringBillData[]> {
       categories:categories!category_id ( id, name, icon, color )
     `)
     .eq('user_id', user.id)
+    .is('deleted_at', null)
     .order('next_due_date', { ascending: true });
 
   if (error) {
-    console.warn('Error fetching recurring bills:', error.message);
-    return [];
+    throw error;
   }
 
   return (data ?? []).map((bill) => ({
@@ -163,7 +164,8 @@ export async function updateRecurringBill(
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
-    .eq('user_id', user.id);
+    .eq('user_id', user.id)
+    .is('deleted_at', null);
 
   if (error) throw error;
 
@@ -178,9 +180,10 @@ export async function deleteRecurringBill(id: string) {
 
   const { error } = await supabase
     .from('recurring_bills')
-    .delete()
+    .update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
     .eq('id', id)
-    .eq('user_id', user.id);
+    .eq('user_id', user.id)
+    .is('deleted_at', null);
 
   if (error) throw error;
 

@@ -4,6 +4,7 @@ import { buildBudgetChartSeries } from "./budget-mappers";
 import { notTransferSql } from "./predicates";
 import { accounts, budgets, categories, transactions } from "./schema";
 import { fromCents, getJakartaToday, sumAmounts, toCents } from "@/lib/utils";
+import { formatAccountDisplayName } from "@/lib/accounts/account-label";
 import type {
   BudgetDetailResult,
   BudgetQueryResult,
@@ -137,6 +138,7 @@ export async function getBudgetDetailInTx(
       note: transactions.note,
       transactionDate: transactions.transactionDate,
       accountName: accounts.name,
+      accountDeletedAt: accounts.deletedAt,
     })
     .from(transactions)
     .leftJoin(accounts, eq(transactions.accountId, accounts.id))
@@ -163,7 +165,9 @@ export async function getBudgetDetailInTx(
     categoryName: category?.name ?? "Category",
     categoryIcon: category?.icon ?? "Package",
     categoryColor: category?.color ?? "#6B7280",
-    accountName: t.accountName ?? undefined,
+    accountName: t.accountName
+      ? formatAccountDisplayName(t.accountName, t.accountDeletedAt)
+      : undefined,
   }));
 
   const totalSpent = sumAmounts(txItems.map((t) => t.amount));
