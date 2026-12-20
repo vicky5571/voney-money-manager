@@ -47,6 +47,16 @@ export const resetPasswordSchema = z
 
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
+export const updateProfileSchema = z.object({
+  displayName: z
+    .string()
+    .trim()
+    .min(1, 'Display name cannot be empty')
+    .max(60, 'Display name must be 60 characters or less'),
+});
+
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
 /**
  * Determines whether a user can safely unlink a provider without being locked out.
  * A user can unlink a provider only if:

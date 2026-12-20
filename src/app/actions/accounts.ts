@@ -3,7 +3,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import {
+  adjustBalanceSchema,
   createAccountSchema,
+  reorderAccountsSchema,
   updateAccountSchema,
 } from "@/lib/validations/account";
 import { withAuthDb } from "@/lib/db/auth-db";
@@ -41,20 +43,9 @@ export async function createAccount(formData: {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  const parsed = createAccountSchema.safeParse({
-    name: formData.name,
-    type: formData.type,
-    icon: formData.icon,
-  });
-  if (!parsed.success)
+  const parsed = createAccountSchema.safeParse(formData);
+  if (!parsed.success) {
     throw new Error(parsed.error.issues[0]?.message || "Invalid account input");
-  if (
-    formData.balance !== undefined &&
-    (!Number.isFinite(formData.balance) ||
-      formData.balance < 0 ||
-      formData.balance > 1e12)
-  ) {
-    throw new Error("Invalid balance");
   }
 
   const { error } = await supabase.from("accounts").insert({
@@ -62,7 +53,7 @@ export async function createAccount(formData: {
     name: parsed.data.name,
     type: parsed.data.type,
     icon: parsed.data.icon || "wallet",
-    balance: formData.balance ?? 0,
+    balance: parsed.data.balance ?? 0,
   });
 
   if (error) throw error;
@@ -124,7 +115,12 @@ export async function reorderAccounts(orderedIds: string[]) {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  const updates = orderedIds.map((id, index) =>
+  const parsed = reorderAccountsSchema.safeParse(orderedIds);
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message || "Invalid account ID");
+  }
+
+  const updates = parsed.data.map((id, index) =>
     supabase
       .from("accounts")
       .update({ sort_order: index })
@@ -133,7 +129,9 @@ export async function reorderAccounts(orderedIds: string[]) {
       .is("deleted_at", null),
   );
 
-  await Promise.all(updates);
+  const results = await Promise.all(updates);
+  const firstError = results.find((r) => r.error)?.error;
+  if (firstError) throw firstError;
 
   revalidatePath("/accounts");
   revalidatePath("/");
@@ -150,15 +148,19 @@ export async function adjustAccountBalance(
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  if (!Number.isFinite(newBalance) || newBalance < 0 || newBalance > 1e12) {
-    throw new Error("Please enter a valid balance");
+  const parsed = adjustBalanceSchema.safeParse({ accountId, newBalance, note });
+  if (!parsed.success) {
+    throw new Error(
+      parsed.error.issues[0]?.message || "Please enter a valid balance",
+    );
   }
+  const valid = parsed.data;
 
   const result = await withAuthDb(user.id, (tx) =>
     adjustAccountBalanceInTx(tx, user.id, {
-      accountId,
-      newBalance,
-      note,
+      accountId: valid.accountId,
+      newBalance: valid.newBalance,
+      note: valid.note,
       today: getJakartaToday(),
     }),
   );

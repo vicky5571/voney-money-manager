@@ -4,7 +4,10 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { createHash } from "node:crypto";
 import type { FinancialHealthResult } from "@/lib/financial-health";
-import { createTransactionSchema } from "@/lib/validations/transaction";
+import {
+  createTransactionSchema,
+  createTransferSchema,
+} from "@/lib/validations/transaction";
 import { withAuthDb } from "@/lib/db/auth-db";
 import { getMonthFinancialHealthInTx } from "@/lib/db/health-analytics";
 import { getMonthlyCashflowInTx } from "@/lib/db/monthly-summary";
@@ -428,27 +431,21 @@ export async function createTransfer(formData: {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  if (formData.from_account_id === formData.to_account_id) {
-    throw new Error("Source and destination accounts must be different");
+  const parsed = createTransferSchema.safeParse(formData);
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message || "Invalid transfer input");
   }
+  const valid = parsed.data;
 
-  if (!Number.isFinite(formData.amount) || formData.amount <= 0) {
-    throw new Error("Transfer amount must be greater than 0");
-  }
-
-  if (formData.note && formData.note.length > 200) {
-    throw new Error("Note must be 200 characters or less");
-  }
-
-  const outId = formData.id ? toDeterministicUuid(`${formData.id}_out`) : undefined;
-  const inId = formData.id ? toDeterministicUuid(`${formData.id}_in`) : undefined;
+  const outId = valid.id ? toDeterministicUuid(`${valid.id}_out`) : undefined;
+  const inId = valid.id ? toDeterministicUuid(`${valid.id}_in`) : undefined;
 
   await createTransferAtomic(supabase, {
-    fromAccountId: formData.from_account_id,
-    toAccountId: formData.to_account_id,
-    amount: formData.amount,
-    transactionDate: formData.transaction_date,
-    note: formData.note,
+    fromAccountId: valid.from_account_id,
+    toAccountId: valid.to_account_id,
+    amount: valid.amount,
+    transactionDate: valid.transaction_date,
+    note: valid.note,
     outTxId: outId,
     inTxId: inId,
   });
@@ -458,5 +455,5 @@ export async function createTransfer(formData: {
   revalidatePath("/accounts");
   revalidatePath("/budgets");
 
-  return { success: true, id: formData.id };
+  return { success: true, id: valid.id };
 }

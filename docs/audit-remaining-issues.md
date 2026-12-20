@@ -44,14 +44,9 @@ The two primary architectural/security issues—cross-tenant RPC tampering + non
 
 ## 4. Detailed Remaining Findings
 
-### P1-1: Unvalidated Server Actions, Discarded Errors & Dead Revalidation Path
+### P1-1: Unvalidated Server Actions, Discarded Errors & Dead Revalidation Path *(Resolved Locally)*
 
-- **Evidence:**
-  - `src/app/actions/categories.ts` (`1`–`152`): `createCategory`, `updateCategory`, `deleteCategory`, and `reorderCategories` perform no Zod validation (no `src/lib/validations/category.ts` exists); `reorderCategories` ignores per-row `{ error }` returns; `revalidatePath('/categories')` targets a non-existent route (`npm run build` confirms routes are `/accounts`, `/add`, etc.).
-  - `src/app/actions/transactions.ts` (`399`–`444`): `createTransfer` parses and checks fields manually instead of validating via a Zod schema in `src/lib/validations/transaction.ts` (e.g., `transaction_date` format and account UUIDs are unchecked prior to calling the RPC).
-  - `src/app/actions/accounts.ts`: `createAccount` validates `balance` manually (`50`–`57`) outside `createAccountSchema`; `reorderAccounts` (`137`–`152`) ignores per-update `{ error }`.
-  - `src/app/actions/auth.ts` (`66`–`102`): `updateUserProfile` validates `displayName.trim()` manually without Zod bounds and awaits `supabase.auth.updateUser({ data: { display_name: trimmed } })` (`85`–`87`) without checking the returned `{ error }`.
-- **Impact:** Malformed payloads bypass centralized validation contracts, failed reorder/auth-metadata updates silently claim success, and category updates revalidate a non-existent path.
+- **Status:** Created `src/lib/validations/category.ts`, extended `account.ts`, `transaction.ts` (`YYYY-MM-DD` date + `createTransferSchema` accepting `offline_tr_<uuid>`), and `auth.ts` (`updateProfileSchema`), rewired all 4 Server Actions (`categories.ts`, `transactions.ts`, `accounts.ts`, `auth.ts`) to inspect every `{ error }` return (`deleteCategory` lookup, `reorderCategories`/`reorderAccounts`, `supabase.auth.updateUser`), replaced dead `revalidatePath('/categories')` with `'/'` and `'/transactions'`, and added `src/lib/__tests__/p1-validations.test.ts` (`5` tests). All local verification gates passed (`npm test`: `104` passed, `0` failed, `3` env-gated skipped).
 
 ### P1-2: Soft-Delete (`deleted_at`) Inconsistency & Swallowed Read Error *(Resolved Locally — `ADR-0004`)*
 

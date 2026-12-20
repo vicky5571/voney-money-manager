@@ -31,4 +31,5 @@ Every `YYYY-MM-DD-<slug>-design.md` spec MUST have a matching plan file (`YYYY-M
 | 2026-12-18 | [2026-12-18-handover-backlog-hardening.md](./2026-12-18-handover-backlog-hardening.md) | Done Locally (Migration pending deploy) |
 | 2026-12-18 | [2026-12-18-hybrid-drizzle-architecture.md](./2026-12-18-hybrid-drizzle-architecture.md) | Done Locally (Vercel `DATABASE_URL` `:6543` + remote deploy pending) |
 | 2026-12-18 | [2026-12-18-offline-sync-store-testability.md](./2026-12-18-offline-sync-store-testability.md) | Done Locally (Non-prod `test:rls` pending staging DB) |
-| 2026-12-19 | [2026-12-19-soft-delete-archive-accounts.md](./2026-12-19-soft-delete-archive-accounts.md) | Done Locally (Migration `0013` pending deploy) |
+| 2026-12-19 | [2026-12-19-soft-delete-archive-accounts.md](./2026-12-19-soft-delete-archive-accounts.md) | Done (`0013` applied `2026-12-19T12:23:40.740Z`) |
+| 2026-12-20 | [2026-12-20-server-action-validation-errors.md](./2026-12-20-server-action-validation-errors.md) | Done Locally |

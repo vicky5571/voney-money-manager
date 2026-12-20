@@ -2,6 +2,18 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
+import {
+  categoryIdSchema,
+  categorySchema,
+  reorderCategoriesSchema,
+} from '@/lib/validations/category';
+
+function revalidateCategoryPaths() {
+  revalidatePath('/add');
+  revalidatePath('/budgets');
+  revalidatePath('/');
+  revalidatePath('/transactions');
+}
 
 export async function getCategories() {
   const supabase = await createClient();
@@ -31,19 +43,21 @@ export async function createCategory(formData: {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
-  if (!formData.name.trim()) {
-    throw new Error('Category name is required');
+  const parsed = categorySchema.safeParse(formData);
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message || 'Invalid category input');
   }
+  const valid = parsed.data;
 
   const insertPayload: Record<string, unknown> = {
     user_id: user.id,
-    name: formData.name.trim(),
-    icon: formData.icon,
-    color: formData.color,
-    type: formData.type,
+    name: valid.name,
+    icon: valid.icon,
+    color: valid.color,
+    type: valid.type,
     is_default: false,
     sort_order: 100,
-    scope: formData.scope ?? 'personal',
+    scope: valid.scope ?? 'personal',
   };
 
   const { data, error } = await supabase
@@ -54,9 +68,7 @@ export async function createCategory(formData: {
 
   if (error) throw error;
 
-  revalidatePath('/add');
-  revalidatePath('/budgets');
-  revalidatePath('/categories');
+  revalidateCategoryPaths();
   return data;
 }
 
@@ -74,31 +86,35 @@ export async function updateCategory(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
-  if (!formData.name.trim()) {
-    throw new Error('Category name is required');
+  const idParsed = categoryIdSchema.safeParse(id);
+  if (!idParsed.success) {
+    throw new Error(idParsed.error.issues[0]?.message || 'Invalid category ID');
   }
+  const parsed = categorySchema.safeParse(formData);
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message || 'Invalid category input');
+  }
+  const valid = parsed.data;
 
   const updatePayload: Record<string, unknown> = {
-    name: formData.name.trim(),
-    icon: formData.icon,
-    color: formData.color,
-    type: formData.type,
+    name: valid.name,
+    icon: valid.icon,
+    color: valid.color,
+    type: valid.type,
   };
-  if (formData.scope) {
-    updatePayload.scope = formData.scope;
+  if (valid.scope !== undefined) {
+    updatePayload.scope = valid.scope;
   }
 
   const { error } = await supabase
     .from('categories')
     .update(updatePayload)
-    .eq('id', id)
+    .eq('id', idParsed.data)
     .eq('user_id', user.id);
 
   if (error) throw error;
 
-  revalidatePath('/add');
-  revalidatePath('/budgets');
-  revalidatePath('/categories');
+  revalidateCategoryPaths();
 }
 
 export async function deleteCategory(id: string) {
@@ -106,12 +122,19 @@ export async function deleteCategory(id: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
+  const idParsed = categoryIdSchema.safeParse(id);
+  if (!idParsed.success) {
+    throw new Error(idParsed.error.issues[0]?.message || 'Invalid category ID');
+  }
+
   // Check if category is a default system category
-  const { data: existing } = await supabase
+  const { data: existing, error: lookupError } = await supabase
     .from('categories')
     .select('is_default, user_id')
-    .eq('id', id)
+    .eq('id', idParsed.data)
     .single();
+
+  if (lookupError) throw lookupError;
 
   if (!existing || existing.is_default || existing.user_id !== user.id) {
     throw new Error('System default categories cannot be deleted');
@@ -121,14 +144,12 @@ export async function deleteCategory(id: string) {
   const { error } = await supabase
     .from('categories')
     .delete()
-    .eq('id', id)
+    .eq('id', idParsed.data)
     .eq('user_id', user.id);
 
   if (error) throw error;
 
-  revalidatePath('/add');
-  revalidatePath('/budgets');
-  revalidatePath('/categories');
+  revalidateCategoryPaths();
 }
 
 export async function reorderCategories(orderedIds: string[]) {
@@ -136,7 +157,12 @@ export async function reorderCategories(orderedIds: string[]) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
-  const updates = orderedIds.map((id, index) =>
+  const parsed = reorderCategoriesSchema.safeParse(orderedIds);
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message || 'Invalid category ID');
+  }
+
+  const updates = parsed.data.map((id, index) =>
     supabase
       .from('categories')
       .update({ sort_order: index })
@@ -144,9 +170,9 @@ export async function reorderCategories(orderedIds: string[]) {
       .eq('user_id', user.id)
   );
 
-  await Promise.all(updates);
+  const results = await Promise.all(updates);
+  const firstError = results.find((r) => r.error)?.error;
+  if (firstError) throw firstError;
 
-  revalidatePath('/add');
-  revalidatePath('/budgets');
-  revalidatePath('/categories');
+  revalidateCategoryPaths();
 }

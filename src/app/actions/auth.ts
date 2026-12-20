@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation';
 import {
   changePasswordSchema,
   setInitialPasswordSchema,
+  updateProfileSchema,
   canUnlinkProvider,
   type ChangePasswordInput,
   type SetInitialPasswordInput,
@@ -76,15 +77,22 @@ export async function updateUserProfile(
     return { success: false, error: 'Not authenticated' };
   }
 
-  const trimmed = displayName.trim();
-  if (!trimmed) {
-    return { success: false, error: 'Display name cannot be empty' };
+  const parsed = updateProfileSchema.safeParse({ displayName });
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message || 'Invalid display name',
+    };
   }
+  const trimmed = parsed.data.displayName;
 
   // 1. Update Auth metadata
-  await supabase.auth.updateUser({
+  const { error: authError } = await supabase.auth.updateUser({
     data: { display_name: trimmed },
   });
+  if (authError) {
+    return { success: false, error: authError.message };
+  }
 
   // 2. Update public.users table
   const { error: dbError } = await supabase

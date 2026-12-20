@@ -4,6 +4,15 @@ Format: `[YYYY-MM-DD] <type>(<scope>): <description>` with Spec/Plan/Refs/Verifi
 
 ---
 
+## [2026-12-20]
+
+- `fix(validation,actions)`: centralize Zod v4 Server Action validation and surface discarded `{ error }` returns (`P1-1`)
+  - Created `src/lib/validations/category.ts` (`categorySchema`, `categoryIdSchema`, `reorderCategoriesSchema`, `CategoryInput`) and extended `account.ts` (trimmed `name`, optional `balance`, `updateAccountSchema` omitting `balance`, `reorderAccountsSchema`, `adjustBalanceSchema`), `transaction.ts` (`YYYY-MM-DD` `transaction_date`, `createTransferSchema` accepting `offline_tr_<uuid>`), and `auth.ts` (`updateProfileSchema`).
+  - Rewired `src/app/actions/categories.ts` (all 4 mutations validated via Zod, `deleteCategory` lookup error check, `reorderCategories` `Promise.all` error check, replaced dead `revalidatePath('/categories')` with `'/'` and `'/transactions'`), `transactions.ts` (`createTransfer`), `accounts.ts` (`createAccount`, `adjustAccountBalance`, `reorderAccounts` error check), and `auth.ts` (`updateUserProfile` + `auth.updateUser` `{ error }` check).
+  - Added `src/lib/__tests__/p1-validations.test.ts` (`5` tests).
+  - Spec/Plan/Handover: `docs/superpowers/specs/2026-12-20-server-action-validation-errors-design.md` | `docs/superpowers/plans/2026-12-20-server-action-validation-errors.md` | `docs/handovers/2026-12-20-server-action-validation-errors.md`
+  - Verification: `grep -rn "revalidatePath('/categories')" src/` (`clean`), `npm run drift:check` (`0` violations), `npm test` (`104` passed, `0` failed, `3` env-gated skipped in `rls.test.ts`), `npm run lint` (`0` errors), `npm run build:check` (`0` errors), `npm run build` (passed).
+
 ## [2026-12-19]
 
 - `feat(accounts,budgets,recurring)`: standardize `deleted_at` soft-deletes and archive-only account deletion (`ADR-0004`, Option B)
