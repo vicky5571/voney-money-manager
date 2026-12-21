@@ -86,10 +86,9 @@ Observed `wc -l` counts at `HEAD` (`1bd8b31`):
 
 - **Status:** Rewrote `README.md` to reflect Next.js `16.3.1` / React `19.2.8` / `src/proxy.ts`, `motion` (replacing GSAP), Zustand v5, Zod v4, `Asia/Jakarta` + cents helpers, hybrid Drizzle (`withAuthDb` on `:6543`) + `@supabase/ssr`/SQL RPCs (`0001`–`0013`), `recurring_bills` soft deletes, Node `20.6+`, `:5432` vs `:6543` guidance, `npm run db:migrate` (with explicit warning against `npm run db:push`), current `npm test` / `drift:check` / `test:rls*` commands, `capacitor-web/offline.html` + stale APK rebuild notice, `/login` Demo Account mention (no password literals), live repo tree, and factual `"private": true` / no `LICENSE` status. See `docs/superpowers/specs/2026-12-22-p2-4-readme-sync-design.md`.
 
-### P3-1: SQL Idempotency Pre-Check Race Window in `create_transfer`
+### P3-1: SQL Idempotency Pre-Check Race Window in `create_transfer` *(Implemented Locally — Remote `0014` Pending `db:migrate`)*
 
-- **Evidence:** `supabase/migrations/0012_transactional_ledger_rpcs.sql` (`create_transfer`, `52`–`63`) checks `EXISTS` before inserting rather than catching `unique_violation`.
-- **Impact:** Low operational risk currently because client-side `activeSyncPromise` in `src/lib/offline-sync.ts` serializes sync retries; simultaneous server calls carrying identical deterministic transfer UUIDs could error instead of returning idempotently unless guarded with `EXCEPTION WHEN unique_violation`.
+- **Status (`2026-12-22`, `ADR-0005` Option C):** Added `supabase/migrations/0014_create_transfer_idempotency_guard.sql` (leaving immutable `0012` untouched) preserving the exact 7-parameter signature, grants, and pre-lock `EXISTS` check while wrapping `FOR UPDATE`, post-lock `EXISTS`, category insert, both `UPDATE public.accounts`, and `INSERT INTO public.transactions` inside one `BEGIN ... EXCEPTION WHEN unique_violation` subtransaction block (`already_exists: true` only when `p_out_tx_id` is owned by `auth.uid()`, otherwise `RAISE;`). Guarded by `src/lib/__tests__/create-transfer-migration.test.ts` (`2/2` pass). Remote `npm run db:migrate` (awaiting user approval) and a non-prod 2-connection race smoke test remain pending.
 
 ---
 

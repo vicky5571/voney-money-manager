@@ -6,6 +6,13 @@ Format: `[YYYY-MM-DD] <type>(<scope>): <description>` with Spec/Plan/Refs/Verifi
 
 ## [2026-12-22]
 
+- `fix(db)`: add `0014` subtransaction idempotency guard for `create_transfer` (`P3-1`, `ADR-0005`, Option C)
+  - Created `supabase/migrations/0014_create_transfer_idempotency_guard.sql` (leaving immutable `0012_transactional_ledger_rpcs.sql` untouched) preserving the exact 7-parameter signature, `SECURITY DEFINER`, `SET search_path = ''`, `auth.uid()`, `'NaN'::numeric` guard, schema-qualified names, and `REVOKE ALL` / `GRANT EXECUTE TO authenticated`.
+  - Preserved pre-lock `EXISTS` (safe after wallet archiving / soft delete) and wrapped `FOR UPDATE` locking, post-lock `EXISTS` re-check, `Transfer` category lookup/insert, both `UPDATE public.accounts`, and `INSERT INTO public.transactions` inside one `BEGIN ... EXCEPTION WHEN unique_violation` block returning `already_exists: true` only when `p_out_tx_id` is owned by `v_user_id` (`RAISE;` otherwise).
+  - Added `src/lib/__tests__/create-transfer-migration.test.ts` (`2` positional contract tests); zero TypeScript runtime files modified. Remote `npm run db:migrate` pending explicit user approval + non-prod 2-connection smoke test.
+  - ADR/Spec/Plan/Handover: `docs/adr/0005-create-transfer-idempotency-guard.md` | `docs/superpowers/specs/2026-12-22-create-transfer-idempotency-guard-design.md` | `docs/superpowers/plans/2026-12-22-create-transfer-idempotency-guard.md` | `docs/handovers/2026-12-22-create-transfer-idempotency-guard.md`
+  - Verification: `npm run drift:check` (`0` violations, `All 8 *-design.md spec(s) have matching plan files`, `2` legacy warnings), `npm test` (`113` passed, `0` failed, `3` env-gated skipped in `rls.test.ts`), `npm run lint` (`0` errors), `npm run build:check` (`0` errors).
+
 - `docs(readme)`: align `README.md` with current stack, hybrid DB, migrations, tests, and repo layout (`P2-4`, Option A)
   - Updated badges, Tech Stack (`Next.js 16.3.1`, `React 19.2.8`, `src/proxy.ts`, `motion`, Zustand v5, Zod v4, `Asia/Jakarta` + cents helpers, hybrid Drizzle `withAuthDb` + `@supabase/ssr`/SQL RPCs `0001`–`0013`), and Soft Deletes (`recurring_bills`).
   - Documented `Node.js 20.6+`, `:5432` (migrations) vs `:6543` (Vercel/serverless runtime), `npm run db:migrate` (explicit warning against `npm run db:push`), current `npm test` / `drift:check` / `test:rls*` commands, `capacitor-web/offline.html` + stale APK rebuild notice, `/login` Demo Account note (no password literals), live repo tree, and factual `"private": true` / no `LICENSE` status.

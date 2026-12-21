@@ -36,3 +36,4 @@ Every `YYYY-MM-DD-<slug>-design.md` spec MUST have a matching plan file (`YYYY-M
 | 2026-12-22 | [2026-12-22-p2-2-fallback-cleanup-capacitor-offline.md](./2026-12-22-p2-2-fallback-cleanup-capacitor-offline.md) | Done Locally |
 | 2026-12-22 | [2026-12-22-split-transactions-actions.md](./2026-12-22-split-transactions-actions.md) | Done Locally |
 | 2026-12-22 | [2026-12-22-p2-4-readme-sync.md](./2026-12-22-p2-4-readme-sync.md) | Done Locally |
+| 2026-12-22 | [2026-12-22-create-transfer-idempotency-guard.md](./2026-12-22-create-transfer-idempotency-guard.md) | Done Locally (`0014` pending remote `db:migrate`) |
