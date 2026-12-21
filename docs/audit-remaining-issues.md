@@ -81,7 +81,7 @@ Observed `wc -l` counts at `HEAD` (`1bd8b31`):
 | **Core Actions, State & Utils** | `src/lib/offline-sync.ts` (`508`), `src/lib/store/use-app-store.ts` (`463`), `src/app/actions/transactions.ts` (`444`), `src/lib/utils.ts` (`353`), `src/lib/financial-health.ts` (`268`) |
 | **Oversized Test Files** | `src/lib/__tests__/rls.test.ts` (`279`), `src/lib/__tests__/ledger-rpcs.test.ts` (`265`) |
 
-- **Note:** Currently `drift:check` warns without failing; new modules/splits must stay `<= 250 LOC` via the Strangler Pattern. *(Update `ADR-0003`: `src/lib/offline-sync.ts` is now `108 LOC` and `src/lib/store/use-app-store.ts` is `63 LOC`, leaving `24` files `> 250 LOC`.)*
+- **Note:** Currently `drift:check` warns without failing; new modules/splits must stay `<= 250 LOC` via the Strangler Pattern. *(Updates: `ADR-0003` slimmed `src/lib/offline-sync.ts` to `109 LOC` and `src/lib/store/use-app-store.ts` to `64 LOC`; `P2-3` Round 1 split `src/app/actions/transactions.ts` to `220 LOC` (`hardFail: true`), leaving `23` files `> 250 LOC` and only `2` warnings in `drift:check`.)*
 
 ### P2-4: Stale Stack & Migration Documentation in `README.md`
 

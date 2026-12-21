@@ -6,7 +6,7 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const CAP_CONFIG_PATH = path.resolve(ROOT, 'capacitor.config.ts');
 const OFFLINE_HTML_PATH = path.resolve(ROOT, 'capacitor-web/offline.html');
-const TRANSACTIONS_ACTION_PATH = path.resolve(ROOT, 'src/app/actions/transactions.ts');
+const TRANSACTION_READS_PATH = path.resolve(ROOT, 'src/lib/transactions/transaction-reads.ts');
 
 describe('P2-2 Capacitor offline errorPath & getTransactions fallback removal', () => {
   it('configures tracked webDir capacitor-web and server.errorPath without next export claim', () => {
@@ -29,9 +29,9 @@ describe('P2-2 Capacitor offline errorPath & getTransactions fallback removal', 
   });
 
   it('removes legacy is_settled/scope column fallback from getTransactions while keeping error throw', () => {
-    const src = fs.readFileSync(TRANSACTIONS_ACTION_PATH, 'utf-8');
-    const start = src.indexOf('export async function getTransactions(');
-    const end = src.indexOf('export async function getMonthSummary(');
+    const src = fs.readFileSync(TRANSACTION_READS_PATH, 'utf-8');
+    const start = src.indexOf('export async function getTransactionsInClient(');
+    const end = src.indexOf('export async function getTransactionCountsInClient(');
     const fnBlock = src.slice(start, end);
 
     assert.equal(fnBlock.includes('PGRST204'), false);

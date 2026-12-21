@@ -214,6 +214,9 @@ const COORDINATOR_FILES = [
   { file: "src/lib/transactions/ledger-rpcs.ts", hardFail: true },
   { file: "src/lib/transactions/balance-math.ts", hardFail: true },
   { file: "src/lib/transactions/tx-writes.ts", hardFail: true },
+  { file: "src/lib/transactions/query-helpers.ts", hardFail: true },
+  { file: "src/lib/transactions/transaction-reads.ts", hardFail: true },
+  { file: "src/app/actions/transactions.ts", hardFail: true },
   { file: "src/lib/db/pool-options.ts", hardFail: true },
   { file: "src/lib/db/auth-db.ts", hardFail: true },
   { file: "src/lib/db/predicates.ts", hardFail: true },
@@ -236,7 +239,6 @@ const COORDINATOR_FILES = [
   { file: "src/lib/store/use-app-store.ts", hardFail: true },
   // Tracked legacy god-files slated for Strangler Pattern extraction
   { file: "src/components/dashboard-client.tsx", hardFail: false },
-  { file: "src/app/actions/transactions.ts", hardFail: false },
   { file: "src/components/accounts-client.tsx", hardFail: false },
 ];
 

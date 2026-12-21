@@ -2,7 +2,6 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
-import { createHash } from "node:crypto";
 import type { FinancialHealthResult } from "@/lib/financial-health";
 import {
   createTransactionSchema,
@@ -20,56 +19,27 @@ import {
   createTransferAtomic,
   updateTransactionAtomic,
 } from "@/lib/transactions/ledger-rpcs";
+import { toDeterministicUuid } from "@/lib/transactions/query-helpers";
+import {
+  getTransactionByIdInClient,
+  getTransactionCountsInClient,
+  getTransactionsForExportInClient,
+  getTransactionsInClient,
+} from "@/lib/transactions/transaction-reads";
 import { getJakartaMonthRange } from "@/lib/utils";
-import { formatAccountDisplayName } from "@/lib/accounts/account-label";
-
-function normalizeAccountLabel<T>(row: T): T {
-  const rec = row as {
-    accounts?:
-      | { name?: string; deleted_at?: string | null }
-      | Array<{ name?: string; deleted_at?: string | null }>
-      | null;
-  };
-  const acc = rec.accounts;
-  if (!acc) return row;
-  const format = (a: { name?: string; deleted_at?: string | null }) =>
-    a.name ? { ...a, name: formatAccountDisplayName(a.name, a.deleted_at) } : a;
-  return {
-    ...row,
-    accounts: Array.isArray(acc) ? acc.map(format) : format(acc),
-  };
-}
 
 export type { FinancialHealthResult };
 
-/** Generate deterministic RFC-compliant UUID from string seed (e.g. for offline transfer idempotency) */
-function toDeterministicUuid(input: string): string {
-  const hash = createHash("sha256").update(input).digest("hex");
-  return [
-    hash.slice(0, 8),
-    hash.slice(8, 12),
-    "4" + hash.slice(13, 16),
-    ((parseInt(hash.slice(16, 18), 16) & 0x3f) | 0x80).toString(16) + hash.slice(18, 20),
-    hash.slice(20, 32),
-  ].join("-");
+async function requireAuth() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+  return { supabase, user };
 }
 
-/** Sanitize user search for PostgREST ilike: escape % _ \ and limit length to prevent DoS */
-function sanitizeSearch(raw?: string): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim().slice(0, 50);
-  if (!trimmed) return null;
-  return trimmed.replace(/[%_\\]/g, "\\$&");
-}
-
-export async function getTransactions({
-  page = 1,
-  limit = 20,
-  type,
-  search,
-  month,
-  year,
-}: {
+export async function getTransactions(params: {
   page?: number;
   limit?: number;
   type?: "income" | "expense";
@@ -77,55 +47,12 @@ export async function getTransactions({
   month?: number;
   year?: number;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
-
-  let query = supabase
-    .from("transactions")
-    .select(
-      `
-      id, type, amount, note, transaction_date, is_settled, created_at,
-      categories ( id, name, icon, color, scope ),
-      accounts ( id, name, deleted_at )
-    `,
-      { count: "exact" },
-    )
-    .eq("user_id", user.id)
-    .is("deleted_at", null)
-    .order("transaction_date", { ascending: false })
-    .order("created_at", { ascending: false })
-    .range((page - 1) * limit, page * limit - 1);
-
-  if (type) query = query.eq("type", type);
-  const safeSearch = sanitizeSearch(search);
-  if (safeSearch) query = query.ilike("note", `%${safeSearch}%`);
-  if (month && year) {
-    const { startDate, endDate } = getJakartaMonthRange(month, year);
-    query = query
-      .gte("transaction_date", startDate)
-      .lte("transaction_date", endDate);
-  }
-
-  const { data, count, error } = await query;
-  if (error) throw error;
-
-  return {
-    transactions: (data ?? []).map(normalizeAccountLabel),
-    total: count ?? 0,
-    hasMore: (count ?? 0) > page * limit,
-  };
+  const { supabase, user } = await requireAuth();
+  return getTransactionsInClient(supabase, user.id, params);
 }
 
 export async function getMonthSummary(month: number, year: number) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
-
+  const { user } = await requireAuth();
   const { startDate, endDate } = getJakartaMonthRange(month, year);
   const summary = await withAuthDb(user.id, (tx) =>
     getMonthlyCashflowInTx(tx, user.id, startDate, endDate),
@@ -138,12 +65,7 @@ export async function getMonthSummary(month: number, year: number) {
 }
 
 export async function getMonthFinancialHealth(month: number, year: number) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
-
+  const { user } = await requireAuth();
   return withAuthDb(user.id, (tx) =>
     getMonthFinancialHealthInTx(tx, user.id, month, year),
   );
@@ -154,38 +76,8 @@ export async function getTransactionCounts(
   month?: number,
   year?: number,
 ) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
-
-  const buildQuery = (type: "income" | "expense") => {
-    let q = supabase
-      .from("transactions")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .is("deleted_at", null)
-      .eq("type", type);
-    const safeSearch = sanitizeSearch(search);
-    if (safeSearch) q = q.ilike("note", `%${safeSearch}%`);
-    if (month && year) {
-      const { startDate, endDate } = getJakartaMonthRange(month, year);
-      q = q.gte("transaction_date", startDate).lte("transaction_date", endDate);
-    }
-    return q;
-  };
-
-  const [{ count: incomeCount }, { count: expenseCount }] = await Promise.all([
-    buildQuery("income"),
-    buildQuery("expense"),
-  ]);
-
-  return {
-    all: (incomeCount ?? 0) + (expenseCount ?? 0),
-    income: incomeCount ?? 0,
-    expense: expenseCount ?? 0,
-  };
+  const { supabase, user } = await requireAuth();
+  return getTransactionCountsInClient(supabase, user.id, search, month, year);
 }
 
 export async function getMonthOverview({
@@ -202,54 +94,17 @@ export async function getMonthOverview({
     getMonthFinancialHealth(month, year),
     getTransactionCounts(search, month, year),
   ]);
-
   return { summary, health, counts };
 }
 
-export async function getTransactionsForExport({
-  month,
-  year,
-  type,
-  search,
-}: {
+export async function getTransactionsForExport(params: {
   month?: number;
   year?: number;
   type?: "income" | "expense";
   search?: string;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
-
-  let query = supabase
-    .from("transactions")
-    .select(
-      `
-      id, type, amount, note, transaction_date,
-      categories ( name ),
-      accounts ( name, deleted_at )
-    `,
-    )
-    .eq("user_id", user.id)
-    .is("deleted_at", null)
-    .order("transaction_date", { ascending: false })
-    .order("created_at", { ascending: false });
-
-  if (type) query = query.eq("type", type);
-  const safeSearch2 = sanitizeSearch(search);
-  if (safeSearch2) query = query.ilike("note", `%${safeSearch2}%`);
-  if (month && year) {
-    const { startDate, endDate } = getJakartaMonthRange(month, year);
-    query = query
-      .gte("transaction_date", startDate)
-      .lte("transaction_date", endDate);
-  }
-
-  const { data, error } = await query;
-  if (error) throw error;
-  return (data ?? []).map(normalizeAccountLabel);
+  const { supabase, user } = await requireAuth();
+  return getTransactionsForExportInClient(supabase, user.id, params);
 }
 
 export async function createTransaction(formData: {
@@ -262,43 +117,28 @@ export async function createTransaction(formData: {
   note?: string;
   is_settled?: boolean;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
-
+  const { user } = await requireAuth();
   const parsed = createTransactionSchema.safeParse(formData);
   if (!parsed.success) {
     throw new Error(parsed.error.issues[0]?.message || "Invalid input");
   }
-
   const result = await withAuthDb(user.id, (tx) =>
     createTransactionInTx(tx, user.id, parsed.data),
   );
-
   revalidatePath("/");
   revalidatePath("/transactions");
   revalidatePath("/accounts");
-
   return result;
 }
 
 export async function settleTransaction(id: string) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
-
+  const { user } = await requireAuth();
   const result = await withAuthDb(user.id, (tx) =>
     settleTransactionInTx(tx, user.id, id),
   );
-
   revalidatePath("/");
   revalidatePath("/transactions");
   revalidatePath("/accounts");
-
   return result;
 }
 
@@ -314,17 +154,12 @@ export async function updateTransaction(
     is_settled?: boolean;
   },
 ) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
-
+  const { supabase } = await requireAuth();
   const parsed = createTransactionSchema.safeParse(formData);
-  if (!parsed.success)
+  if (!parsed.success) {
     throw new Error(parsed.error.issues[0]?.message || "Invalid input");
+  }
   const valid = parsed.data;
-
   await updateTransactionAtomic(supabase, {
     transactionId: id,
     type: valid.type,
@@ -335,40 +170,19 @@ export async function updateTransaction(
     note: valid.note,
     isSettled: valid.is_settled,
   });
-
   revalidatePath("/");
   revalidatePath("/transactions");
   revalidatePath("/accounts");
 }
 
 export async function getTransactionById(id: string) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
-
-  const { data, error } = await supabase
-    .from("transactions")
-    .select("id, type, amount, note, transaction_date, is_settled, category_id, account_id, accounts ( id, name, deleted_at )")
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .is("deleted_at", null)
-    .single();
-
-  if (error) throw error;
-  return data;
+  const { supabase, user } = await requireAuth();
+  return getTransactionByIdInClient(supabase, user.id, id);
 }
 
 export async function deleteTransaction(id: string) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
-
+  const { user } = await requireAuth();
   await withAuthDb(user.id, (tx) => deleteTransactionInTx(tx, user.id, id));
-
   revalidatePath("/");
   revalidatePath("/transactions");
   revalidatePath("/accounts");
@@ -382,35 +196,24 @@ export async function createTransfer(formData: {
   transaction_date: string;
   note?: string;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
-
+  const { supabase } = await requireAuth();
   const parsed = createTransferSchema.safeParse(formData);
   if (!parsed.success) {
     throw new Error(parsed.error.issues[0]?.message || "Invalid transfer input");
   }
   const valid = parsed.data;
-
-  const outId = valid.id ? toDeterministicUuid(`${valid.id}_out`) : undefined;
-  const inId = valid.id ? toDeterministicUuid(`${valid.id}_in`) : undefined;
-
   await createTransferAtomic(supabase, {
     fromAccountId: valid.from_account_id,
     toAccountId: valid.to_account_id,
     amount: valid.amount,
     transactionDate: valid.transaction_date,
     note: valid.note,
-    outTxId: outId,
-    inTxId: inId,
+    outTxId: valid.id ? toDeterministicUuid(`${valid.id}_out`) : undefined,
+    inTxId: valid.id ? toDeterministicUuid(`${valid.id}_in`) : undefined,
   });
-
   revalidatePath("/");
   revalidatePath("/transactions");
   revalidatePath("/accounts");
   revalidatePath("/budgets");
-
   return { success: true, id: valid.id };
 }

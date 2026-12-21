@@ -6,6 +6,14 @@ Format: `[YYYY-MM-DD] <type>(<scope>): <description>` with Spec/Plan/Refs/Verifi
 
 ## [2026-12-22]
 
+- `refactor(transactions)`: split `src/app/actions/transactions.ts` into `query-helpers.ts`, `transaction-reads.ts`, and slim coordinator (`P2-3`, Round 1)
+  - Created `src/lib/transactions/query-helpers.ts` (`40 LOC`: `normalizeAccountLabel`, `toDeterministicUuid`, `sanitizeSearch`) and `src/lib/transactions/transaction-reads.ts` (`145 LOC`: `getTransactionsInClient`, `getTransactionCountsInClient`, `getTransactionsForExportInClient`, `getTransactionByIdInClient`).
+  - Slimmed `src/app/actions/transactions.ts` (`417` -> `220 LOC`) with file-local `requireAuth()`, preserving all 12 exported Server Actions and `FinancialHealthResult` re-export unchanged (zero caller edits outside contract test).
+  - Added `src/lib/__tests__/query-helpers.test.ts` (`3` tests) and repointed `src/lib/__tests__/capacitor-offline-contract.test.ts` to inspect `getTransactionsInClient` in `transaction-reads.ts`.
+  - Registered `query-helpers.ts`, `transaction-reads.ts`, and `src/app/actions/transactions.ts` as `hardFail: true` in `scripts/drift-check.ts` (only `2` legacy warnings remain: `dashboard-client.tsx`, `accounts-client.tsx`).
+  - Audit/Spec/Plan/Handover: `docs/audit-transactions-actions.md` | `docs/superpowers/specs/2026-12-22-split-transactions-actions-design.md` | `docs/superpowers/plans/2026-12-22-split-transactions-actions.md` | `docs/handovers/2026-12-22-split-transactions-actions.md`
+  - Verification: `npm run drift:check` (`0` violations, `2` legacy warnings), `npm test` (`110` passed, `0` failed, `3` env-gated skipped in `rls.test.ts`), `npm run lint` (`0` errors), `npm run build:check` (`0` errors), `npm run build` (passed).
+
 - `fix(capacitor,transactions)`: remove legacy `getTransactions` column fallback and add tracked Capacitor `errorPath` offline screen (`P2-2`)
   - Created tracked, self-contained `capacitor-web/offline.html` (`114 LOC`, zero external assets, emerald-500 theme + dark mode, `"Unable to connect"` copy covering offline and HTTP errors, `Try Again` calling `window.location.replace('https://voney-money-manager.vercel.app/')` + `online` listener).
   - Updated `capacitor.config.ts` to `webDir: 'capacitor-web'` and `server.errorPath: 'offline.html'`, keeping `server.url` and `cleartext: false`, and replaced the misleading `next export` comment.

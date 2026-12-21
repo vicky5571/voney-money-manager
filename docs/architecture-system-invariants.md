@@ -71,7 +71,6 @@ src/
 3. **Strangler Pattern on God Files**:
    Coordinator components and actions must remain under ~250 lines. The following identified monolithic files are slated for modular strangler extraction:
    - `src/components/dashboard-client.tsx` (1,184 lines)
-   - `src/app/actions/transactions.ts` (444 lines — shrunken from 933 lines; remaining reads/exports still pending extraction)
    - `src/components/accounts-client.tsx` (883 lines)
    - `src/app/(main)/transactions/page.tsx` (726 lines)
    - `src/app/(main)/add/page.tsx` (661 lines)
@@ -82,7 +81,7 @@ src/
    - `src/components/financial-health-card.tsx` (520 lines)
    - `src/components/budgets-client.tsx` (508 lines)
    - `src/components/category-grid.tsx` (453 lines)
-   *(Extracted below 250 LOC limit: `src/app/actions/dashboard.ts` at 53 lines, `src/app/actions/budgets.ts` at 233 lines, `src/app/actions/accounts.ts` at 189 lines, `src/app/actions/recurring.ts` at 209 lines, `src/lib/offline-sync.ts` at 108 lines, `src/lib/store/use-app-store.ts` at 63 lines.)*
+   *(Extracted below 250 LOC limit: `src/app/actions/dashboard.ts` at 54 lines, `src/app/actions/budgets.ts` at 236 lines, `src/app/actions/accounts.ts` at 176 lines, `src/app/actions/recurring.ts` at 213 lines, `src/app/actions/transactions.ts` at 220 lines, `src/lib/offline-sync.ts` at 109 lines, `src/lib/store/use-app-store.ts` at 64 lines.)*
 
 ---
 

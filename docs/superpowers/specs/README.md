@@ -31,3 +31,4 @@ YYYY-MM-DD-<feature-slug>-design.md
 | 2026-12-19 | [2026-12-19-soft-delete-archive-accounts-design.md](./2026-12-19-soft-delete-archive-accounts-design.md) | Implemented (`0013` applied `2026-12-19T12:23:40.740Z`) |
 | 2026-12-20 | [2026-12-20-server-action-validation-errors-design.md](./2026-12-20-server-action-validation-errors-design.md) | Implemented Locally |
 | 2026-12-22 | [2026-12-22-p2-2-fallback-cleanup-capacitor-offline-design.md](./2026-12-22-p2-2-fallback-cleanup-capacitor-offline-design.md) | Implemented Locally |
+| 2026-12-22 | [2026-12-22-split-transactions-actions-design.md](./2026-12-22-split-transactions-actions-design.md) | Implemented Locally |
