@@ -23,12 +23,12 @@ The two primary architectural/security issues—cross-tenant RPC tampering + non
 
 ## 2. Defect Scorecard
 
-| Priority | Category | Count | Summary |
-| :--- | :--- | :---: | :--- |
-| **P0** | Critical / Data Loss / Cross-Tenant Leak | **0** | Initial `0008` RPC and split-ledger risks resolved by `0011`, `0012`, and `withAuthDb`. |
-| **P1** | High — Validation, Soft Deletes, Test Gaps, Ops Gate | **4** | Unvalidated CRUD/profile actions & ignored errors; hard deletes & missing `deleted_at` filters; zero tests on `offline-sync.ts`/`use-app-store.ts` & skipped live 2-user `rls.test.ts`; remote Vercel `:6543` check. |
-| **P2** | Medium — Precision, Hygiene, Tech Debt, Docs | **5** | Client optimistic float math; hardcoded login demo credentials; legacy schema fallback in `getTransactions` + online-only Capacitor `server.url`; 26 files `> 250 LOC`; stale `README.md`. |
-| **P3** | Low — Edge Concurrency | **1** | `create_transfer` SQL pre-check `EXISTS` vs `unique_violation` guard on concurrent same-UUID calls. |
+| Priority | Category | Count | Summary | Status |
+| :--- | :--- | :---: | :--- | :--- |
+| **P0** | Critical / Data Loss / Cross-Tenant Leak | **0** | Initial `0008` RPC and split-ledger risks resolved by `0011`, `0012`, and `withAuthDb`. | Resolved (`0011`, `0012`, `b7410dc`, `e23b6ac`) |
+| **P1** | High — Validation, Soft Deletes, Test Gaps, Ops Gate | **4** | Unvalidated CRUD/profile actions & ignored errors; hard deletes & missing `deleted_at` filters; zero tests on `offline-sync.ts`/`use-app-store.ts` & skipped live 2-user `rls.test.ts`; remote Vercel `:6543` check. | Mostly Resolved (`P1-1`, `P1-2` done; `P1-3` non-prod `test:rls` & Vercel `:6543` check open) |
+| **P2** | Medium — Precision, Hygiene, Tech Debt, Docs | **5** | Client optimistic float math; hardcoded login demo credentials; legacy schema fallback in `getTransactions` + online-only Capacitor `server.url`; 26 files `> 250 LOC`; stale `README.md`. | Mostly Resolved (`P2-1`, `P2-2` + APK `60263c5`, `P2-4` done; `P2-3` paused at `25` files) |
+| **P3** | Low — Edge Concurrency | **1** | `create_transfer` SQL pre-check `EXISTS` vs `unique_violation` guard on concurrent same-UUID calls. | Implemented Locally (`0014` pending `db:migrate` + non-prod race check) |
 
 ---
 
@@ -74,11 +74,11 @@ The two primary architectural/security issues—cross-tenant RPC tampering + non
 
 Observed `wc -l` counts at `HEAD` (`1bd8b31`):
 
-| Domain | Files (`LOC`) |
-| :--- | :--- |
-| **Main Pages & Modals** | `src/components/dashboard-client.tsx` (`1177`), `src/components/accounts-client.tsx` (`883`), `src/app/(main)/transactions/page.tsx` (`732`), `src/app/(main)/add/page.tsx` (`663`), `src/components/profile-client.tsx` (`660`), `src/components/category-manager-sheet.tsx` (`658`), `src/components/recurring-bills-client.tsx` (`599`), `src/components/financial-health-card.tsx` (`540`), `src/app/(main)/transactions/[id]/edit/page.tsx` (`537`), `src/components/budgets-client.tsx` (`511`), `src/components/category-grid.tsx` (`453`), `src/components/budget-detail-client.tsx` (`334`), `src/components/change-password-modal.tsx` (`325`), `src/app/(auth)/reset-password/page.tsx` (`300`), `src/components/speed-keypad.tsx` (`288`), `src/app/(auth)/login/page.tsx` (`283`), `src/components/transaction-detail-sheet.tsx` (`273`), `src/components/pwa-provider.tsx` (`267`), `src/components/balance-adjustment-modal.tsx` (`257`) |
-| **Core Actions, State & Utils** | `src/lib/offline-sync.ts` (`508`), `src/lib/store/use-app-store.ts` (`463`), `src/app/actions/transactions.ts` (`444`), `src/lib/utils.ts` (`353`), `src/lib/financial-health.ts` (`268`) |
-| **Oversized Test Files** | `src/lib/__tests__/rls.test.ts` (`279`), `src/lib/__tests__/ledger-rpcs.test.ts` (`265`) |
+| Domain | Files (`LOC`) | Status |
+| :--- | :--- | :--- |
+| **Main Pages & Modals** | `src/components/dashboard-client.tsx` (`1177`), `src/components/accounts-client.tsx` (`883`), `src/app/(main)/transactions/page.tsx` (`732`), `src/app/(main)/add/page.tsx` (`663`), `src/components/profile-client.tsx` (`660`), `src/components/category-manager-sheet.tsx` (`658`), `src/components/recurring-bills-client.tsx` (`599`), `src/components/financial-health-card.tsx` (`540`), `src/app/(main)/transactions/[id]/edit/page.tsx` (`537`), `src/components/budgets-client.tsx` (`511`), `src/components/category-grid.tsx` (`453`), `src/components/budget-detail-client.tsx` (`334`), `src/components/change-password-modal.tsx` (`325`), `src/app/(auth)/reset-password/page.tsx` (`300`), `src/components/speed-keypad.tsx` (`288`), `src/app/(auth)/login/page.tsx` (`283`), `src/components/transaction-detail-sheet.tsx` (`273`), `src/components/pwa-provider.tsx` (`267`), `src/components/balance-adjustment-modal.tsx` (`257`) | Paused (`dashboard-client.tsx` & `accounts-client.tsx` warned in `drift:check`) |
+| **Core Actions, State & Utils** | `src/lib/offline-sync.ts` (`508`), `src/lib/store/use-app-store.ts` (`463`), `src/app/actions/transactions.ts` (`444`), `src/lib/utils.ts` (`353`), `src/lib/financial-health.ts` (`268`) | Partial (`offline-sync.ts` `109`, `use-app-store.ts` `64`, `transactions.ts` `220` done; `utils.ts`, `financial-health.ts` + `auth.ts` `253` remain) |
+| **Oversized Test Files** | `src/lib/__tests__/rls.test.ts` (`279`), `src/lib/__tests__/ledger-rpcs.test.ts` (`265`) | Paused (`app-store.test.ts` also now `324`) |
 
 - **Note:** Currently `drift:check` warns without failing; new modules/splits must stay `<= 250 LOC` via the Strangler Pattern. *(Updates: `ADR-0003` slimmed `src/lib/offline-sync.ts` to `109 LOC` and `src/lib/store/use-app-store.ts` to `64 LOC`; `P2-3` Round 1 split `src/app/actions/transactions.ts` to `220 LOC` (`hardFail: true`), leaving `25` files `> 250 LOC` across `src/` — `22` production + `3` test files including `app-store.test.ts` and `auth.ts` — and only `2` warnings in `drift:check`.)*
 
