@@ -33,3 +33,4 @@ Every `YYYY-MM-DD-<slug>-design.md` spec MUST have a matching plan file (`YYYY-M
 | 2026-12-18 | [2026-12-18-offline-sync-store-testability.md](./2026-12-18-offline-sync-store-testability.md) | Done Locally (Non-prod `test:rls` pending staging DB) |
 | 2026-12-19 | [2026-12-19-soft-delete-archive-accounts.md](./2026-12-19-soft-delete-archive-accounts.md) | Done (`0013` applied `2026-12-19T12:23:40.740Z`) |
 | 2026-12-20 | [2026-12-20-server-action-validation-errors.md](./2026-12-20-server-action-validation-errors.md) | Done Locally |
+| 2026-12-22 | [2026-12-22-p2-2-fallback-cleanup-capacitor-offline.md](./2026-12-22-p2-2-fallback-cleanup-capacitor-offline.md) | Done Locally |

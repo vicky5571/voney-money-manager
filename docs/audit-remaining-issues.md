@@ -63,13 +63,13 @@ The two primary architectural/security issues—cross-tenant RPC tampering + non
 - **Evidence:** `src/lib/store/use-app-store.ts` (`131`–`180`, `295`–`345`) computes optimistic updates with raw JavaScript numbers (`currentSummary.income + tx.amount`, `currentBalance + tx.amount`, `Math.max(0, currentSummary.income - tx.amount)`).
 - **Impact:** Can produce transient floating-point drift (e.g., `0.1 + 0.2`) in optimistic UI state compared to server-side integer-cents math (`toCents` / `fromCents` / `sumAmounts` in `src/lib/utils.ts`).
 
-### P2-2: Hardcoded Demo Credentials, Legacy Column Fallback & Network-Coupled APK Shell
+### P2-2: Hardcoded Demo Credentials, Legacy Column Fallback & Network-Coupled APK Shell *(Resolved Locally — Demo Card Kept Per Decision `1 = C`)*
 
-- **Evidence:**
-  - `src/app/(auth)/login/page.tsx` (`27`–`33`, `200`–`250`): `handleFillDemo` and JSX embed `voney.demo@gmail.com` / `password123` directly in the client bundle.
-  - `src/app/actions/transactions.ts` (`getTransactions`, `92`–`134`): retains legacy schema fallback logic for missing `is_settled` / `scope` columns despite `0006` and `0007` already being applied.
-  - `capacitor.config.ts` (`9`–`12`): sets `server.url` to `https://voney-money-manager.vercel.app`, so cold-booting the Android wrapper requires live connectivity.
-- **Impact:** Un-gated client credentials in bundle, unnecessary query complexity in `getTransactions`, and no offline cold-start fallback for native APK launches.
+- **Resolution (`2026-12-22`):**
+  - **Demo Login Card (`1 = C` — Accepted Tradeoff):** Intentionally retained on `src/app/(auth)/login/page.tsx` (`scripts/seed-demo.ts`, `scripts/copy-demo-account.ts`) for public portfolio demonstration; personal/family accounts remain isolated via PostgreSQL RLS and `0011`–`0013` RPC hardening.
+  - **Legacy Fallback Removed:** Deleted the obsolete `is_settled` / `scope` fallback query (`PGRST204` / `42703` / `fallbackQuery`) from `getTransactions` in `src/app/actions/transactions.ts` (`460` -> `417 LOC`); schema errors now throw loudly.
+  - **Capacitor Offline Error Screen (`2 = A`):** Added tracked `capacitor-web/offline.html` (`114 LOC`, zero external assets, retries live URL via `window.location.replace()`) and wired `webDir: 'capacitor-web'` + `server.errorPath: 'offline.html'` in `capacitor.config.ts`. Android APK receives the screen after running `npx cap sync android` + rebuilding the APK.
+  - **Contract Test:** `src/lib/__tests__/capacitor-offline-contract.test.ts` (`3/3` passing).
 
 ### P2-3: God-File Maintainability Backlog (`26` Files Exceed `250 LOC`)
 

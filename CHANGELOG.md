@@ -4,6 +4,17 @@ Format: `[YYYY-MM-DD] <type>(<scope>): <description>` with Spec/Plan/Refs/Verifi
 
 ---
 
+## [2026-12-22]
+
+- `fix(capacitor,transactions)`: remove legacy `getTransactions` column fallback and add tracked Capacitor `errorPath` offline screen (`P2-2`)
+  - Created tracked, self-contained `capacitor-web/offline.html` (`114 LOC`, zero external assets, emerald-500 theme + dark mode, `"Unable to connect"` copy covering offline and HTTP errors, `Try Again` calling `window.location.replace('https://voney-money-manager.vercel.app/')` + `online` listener).
+  - Updated `capacitor.config.ts` to `webDir: 'capacitor-web'` and `server.errorPath: 'offline.html'`, keeping `server.url` and `cleartext: false`, and replaced the misleading `next export` comment.
+  - Deleted obsolete `is_settled` / `scope` fallback (`PGRST204` / `42703` / `fallbackQuery`) in `src/app/actions/transactions.ts` (`getTransactions`, `const` destructuring, retaining `if (error) throw error;`).
+  - Intentionally kept public Demo Account card (`src/app/(auth)/login/page.tsx`, `scripts/seed-demo.ts`, `scripts/copy-demo-account.ts`) per decision `1 = C`. Android APK picks up `offline.html` + `errorPath` on next `npx cap sync android` + APK rebuild.
+  - Added `src/lib/__tests__/capacitor-offline-contract.test.ts` (`3` tests).
+  - Spec/Plan/Handover: `docs/superpowers/specs/2026-12-22-p2-2-fallback-cleanup-capacitor-offline-design.md` | `docs/superpowers/plans/2026-12-22-p2-2-fallback-cleanup-capacitor-offline.md` | `docs/handovers/2026-12-22-p2-2-fallback-cleanup-capacitor-offline.md`
+  - Verification: `git check-ignore -v capacitor-web/offline.html` (exit `1`, not ignored), `npm run drift:check` (`0` violations), `npm test` (`107` passed, `0` failed, `3` env-gated skipped in `rls.test.ts`), `npm run lint` (`0` errors), `npm run build:check` (`0` errors), `npm run build` (passed).
+
 ## [2026-12-20]
 
 - `fix(validation,actions)`: centralize Zod v4 Server Action validation and surface discarded `{ error }` returns (`P1-1`)
