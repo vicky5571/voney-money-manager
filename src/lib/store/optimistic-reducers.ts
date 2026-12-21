@@ -1,7 +1,8 @@
-import { getJakartaDateParts, getMonthKeyFromDateString } from '@/lib/utils';
+import { getJakartaDateParts, getMonthKeyFromDateString, toCents } from '@/lib/utils';
 import type { AppStoreData, CachedTransaction } from './store-types';
 
 export const TRANSFER_CATEGORY = { name: 'Transfer', icon: 'ArrowRightLeft', color: '#14B8A6' };
+const shiftMoney = (a: number, b: number, dir: 1 | -1) => (toCents(a) + dir * toCents(b)) / 100;
 
 function currentJakartaMonthKey(): string {
   const { month, year } = getJakartaDateParts();
@@ -75,13 +76,11 @@ export function applyAddTransaction(
 
   const updatedList = [fullTx, ...currentList.filter((t) => t.id !== fullTx.id)];
   const currentSummary = state.summaryCache[key] || { income: 0, expense: 0, net: 0 };
-  const newIncome = tx.type === 'income' ? currentSummary.income + tx.amount : currentSummary.income;
-  const newExpense = tx.type === 'expense' ? currentSummary.expense + tx.amount : currentSummary.expense;
+  const newIncome = tx.type === 'income' ? shiftMoney(currentSummary.income, tx.amount, 1) : currentSummary.income;
+  const newExpense = tx.type === 'expense' ? shiftMoney(currentSummary.expense, tx.amount, 1) : currentSummary.expense;
   const newBalance =
     state.dashboardTotalBalance !== null && isSettled
-      ? tx.type === 'income'
-        ? state.dashboardTotalBalance + tx.amount
-        : state.dashboardTotalBalance - tx.amount
+      ? shiftMoney(state.dashboardTotalBalance, tx.amount, tx.type === 'income' ? 1 : -1)
       : state.dashboardTotalBalance;
   const isCurrentMonth = key === (options.monthKeyNow ?? currentJakartaMonthKey());
 
@@ -89,16 +88,16 @@ export function applyAddTransaction(
     txCache: { ...state.txCache, [key]: updatedList },
     summaryCache: {
       ...state.summaryCache,
-      [key]: { income: newIncome, expense: newExpense, net: newIncome - newExpense },
+      [key]: { income: newIncome, expense: newExpense, net: shiftMoney(newIncome, newExpense, -1) },
     },
     dashboardTotalBalance: newBalance,
     dashboardIncome:
-      isCurrentMonth && state.dashboardIncome !== null
-        ? state.dashboardIncome + (tx.type === 'income' ? tx.amount : 0)
+      isCurrentMonth && state.dashboardIncome !== null && tx.type === 'income'
+        ? shiftMoney(state.dashboardIncome, tx.amount, 1)
         : state.dashboardIncome,
     dashboardExpense:
-      isCurrentMonth && state.dashboardExpense !== null
-        ? state.dashboardExpense + (tx.type === 'expense' ? tx.amount : 0)
+      isCurrentMonth && state.dashboardExpense !== null && tx.type === 'expense'
+        ? shiftMoney(state.dashboardExpense, tx.amount, 1)
         : state.dashboardExpense,
   };
 }
@@ -172,9 +171,7 @@ export function applySettleTransaction(
 
   const newBalance =
     changed && wasUnsettled && state.dashboardTotalBalance !== null
-      ? type === 'income'
-        ? state.dashboardTotalBalance + amount
-        : state.dashboardTotalBalance - amount
+      ? shiftMoney(state.dashboardTotalBalance, amount, type === 'income' ? 1 : -1)
       : state.dashboardTotalBalance;
 
   return { txCache: changed ? newTxCache : state.txCache, dashboardTotalBalance: newBalance };
@@ -194,37 +191,31 @@ export function applyDeleteTransaction(
   }
 
   const currentSummary = state.summaryCache[monthKey] || { income: 0, expense: 0, net: 0 };
-  const newIncome = tx.type === 'income' ? Math.max(0, currentSummary.income - tx.amount) : currentSummary.income;
-  const newExpense = tx.type === 'expense' ? Math.max(0, currentSummary.expense - tx.amount) : currentSummary.expense;
+  const newIncome =
+    tx.type === 'income' ? Math.max(0, shiftMoney(currentSummary.income, tx.amount, -1)) : currentSummary.income;
+  const newExpense =
+    tx.type === 'expense' ? Math.max(0, shiftMoney(currentSummary.expense, tx.amount, -1)) : currentSummary.expense;
   const isSettled = tx.is_settled ?? true;
   const newBalance =
-    state.dashboardTotalBalance !== null
-      ? isSettled
-        ? tx.type === 'income'
-          ? state.dashboardTotalBalance - tx.amount
-          : state.dashboardTotalBalance + tx.amount
-        : state.dashboardTotalBalance
-      : null;
+    state.dashboardTotalBalance !== null && isSettled
+      ? shiftMoney(state.dashboardTotalBalance, tx.amount, tx.type === 'income' ? -1 : 1)
+      : state.dashboardTotalBalance;
   const isCurrentMonth = monthKey === (options.monthKeyNow ?? currentJakartaMonthKey());
 
   return {
     txCache: { ...state.txCache, [monthKey]: updatedList },
     summaryCache: {
       ...state.summaryCache,
-      [monthKey]: { income: newIncome, expense: newExpense, net: newIncome - newExpense },
+      [monthKey]: { income: newIncome, expense: newExpense, net: shiftMoney(newIncome, newExpense, -1) },
     },
     dashboardTotalBalance: newBalance,
     dashboardIncome:
-      isCurrentMonth && state.dashboardIncome !== null
-        ? tx.type === 'income'
-          ? Math.max(0, state.dashboardIncome - tx.amount)
-          : state.dashboardIncome
+      isCurrentMonth && state.dashboardIncome !== null && tx.type === 'income'
+        ? Math.max(0, shiftMoney(state.dashboardIncome, tx.amount, -1))
         : state.dashboardIncome,
     dashboardExpense:
-      isCurrentMonth && state.dashboardExpense !== null
-        ? tx.type === 'expense'
-          ? Math.max(0, state.dashboardExpense - tx.amount)
-          : state.dashboardExpense
+      isCurrentMonth && state.dashboardExpense !== null && tx.type === 'expense'
+        ? Math.max(0, shiftMoney(state.dashboardExpense, tx.amount, -1))
         : state.dashboardExpense,
   };
 }

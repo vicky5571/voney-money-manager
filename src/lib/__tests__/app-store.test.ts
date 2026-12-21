@@ -261,4 +261,64 @@ describe('optimistic-reducers', () => {
     assert.equal(deleted.dashboardTotalBalance, null);
     assert.equal(deleted.txCache?.['12-2026']?.length, 0);
   });
+
+  it('avoids floating-point drift across add, settle, and delete via integer cents', () => {
+    const s0 = emptyState({
+      dashboardTotalBalance: 0.1,
+      dashboardIncome: 0.1,
+      dashboardExpense: 0.1,
+      summaryCache: { '12-2026': { income: 0.1, expense: 0.1, net: 0 } },
+    });
+    const added = {
+      ...s0,
+      ...applyAddTransaction(
+        s0,
+        {
+          id: 'flt-1',
+          type: 'income',
+          amount: 0.2,
+          note: null,
+          transaction_date: '2026-12-18',
+          categories: null,
+          accounts: null,
+        },
+        { monthKeyNow: '12-2026', nowIso: '2026-12-18T10:00:00.000Z' },
+      ),
+    };
+    assert.equal(added.dashboardTotalBalance, 0.3);
+    assert.equal(added.dashboardIncome, 0.3);
+    assert.deepEqual(added.summaryCache['12-2026'], { income: 0.3, expense: 0.1, net: 0.2 });
+
+    const withUnsettled = {
+      ...added,
+      ...applyAddTransaction(
+        added,
+        {
+          id: 'flt-2',
+          type: 'expense',
+          amount: 0.1,
+          note: null,
+          transaction_date: '2026-12-18',
+          is_settled: false,
+          categories: null,
+          accounts: null,
+        },
+        { monthKeyNow: '12-2026', nowIso: '2026-12-18T10:00:00.000Z' },
+      ),
+    };
+    const settled = {
+      ...withUnsettled,
+      ...applySettleTransaction(withUnsettled, 'flt-2', 0.1, 'expense'),
+    };
+    assert.equal(settled.dashboardTotalBalance, 0.2);
+    assert.deepEqual(settled.summaryCache['12-2026'], { income: 0.3, expense: 0.2, net: 0.1 });
+
+    const deleted = {
+      ...settled,
+      ...applyDeleteTransaction(settled, 'flt-1', '12-2026', { monthKeyNow: '12-2026' }),
+    };
+    assert.equal(deleted.dashboardTotalBalance, 0);
+    assert.equal(deleted.dashboardIncome, 0.1);
+    assert.deepEqual(deleted.summaryCache['12-2026'], { income: 0.1, expense: 0.2, net: -0.1 });
+  });
 });

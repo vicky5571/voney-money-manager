@@ -58,10 +58,9 @@ The two primary architectural/security issues—cross-tenant RPC tampering + non
 - **Status:** Offline-sync DI extraction + bug fixes (`offline-sync-storage.test.ts` `6` tests, `offline-sync-runner.test.ts` `6` tests), optimistic store reducer extraction + bug fixes (`app-store.test.ts` `6` tests), `node:test` migration (`auth-validation.test.ts` `17` cases, `financial-health.test.ts` `5` cases), and `SUPABASE_ALLOW_DESTRUCTIVE_RLS_TESTS=1` gating + `npm run test:rls:anon` (`1` passed live) are **implemented and verified locally**.
 - **Remaining:** Live 2-user cross-tenant `rls.test.ts` execution (`npm run test:rls` with `SUPABASE_ALLOW_DESTRUCTIVE_RLS_TESTS=1`) still awaits a dedicated non-production/staging Supabase target with `SUPABASE_SERVICE_ROLE_KEY`.
 
-### P2-1: Client Optimistic Balance & Summary Float Arithmetic
+### P2-1: Client Optimistic Balance & Summary Float Arithmetic *(Resolved Locally)*
 
-- **Evidence:** `src/lib/store/use-app-store.ts` (`131`–`180`, `295`–`345`) computes optimistic updates with raw JavaScript numbers (`currentSummary.income + tx.amount`, `currentBalance + tx.amount`, `Math.max(0, currentSummary.income - tx.amount)`).
-- **Impact:** Can produce transient floating-point drift (e.g., `0.1 + 0.2`) in optimistic UI state compared to server-side integer-cents math (`toCents` / `fromCents` / `sumAmounts` in `src/lib/utils.ts`).
+- **Status:** Replaced raw floating-point arithmetic in `src/lib/store/optimistic-reducers.ts` (`applyAddTransaction`, `applySettleTransaction`, `applyDeleteTransaction`; moved from `use-app-store.ts` in `ADR-0003`) with a file-local `shiftMoney` helper backed by `toCents()` (`243` -> `234 LOC`, `hardFail: true`). Added float-drift regression coverage in `src/lib/__tests__/app-store.test.ts` (`7/7` pass).
 
 ### P2-2: Hardcoded Demo Credentials, Legacy Column Fallback & Network-Coupled APK Shell *(Resolved Locally — Demo Card Kept Per Decision `1 = C`)*
 
@@ -81,7 +80,7 @@ Observed `wc -l` counts at `HEAD` (`1bd8b31`):
 | **Core Actions, State & Utils** | `src/lib/offline-sync.ts` (`508`), `src/lib/store/use-app-store.ts` (`463`), `src/app/actions/transactions.ts` (`444`), `src/lib/utils.ts` (`353`), `src/lib/financial-health.ts` (`268`) |
 | **Oversized Test Files** | `src/lib/__tests__/rls.test.ts` (`279`), `src/lib/__tests__/ledger-rpcs.test.ts` (`265`) |
 
-- **Note:** Currently `drift:check` warns without failing; new modules/splits must stay `<= 250 LOC` via the Strangler Pattern. *(Updates: `ADR-0003` slimmed `src/lib/offline-sync.ts` to `109 LOC` and `src/lib/store/use-app-store.ts` to `64 LOC`; `P2-3` Round 1 split `src/app/actions/transactions.ts` to `220 LOC` (`hardFail: true`), leaving `23` files `> 250 LOC` and only `2` warnings in `drift:check`.)*
+- **Note:** Currently `drift:check` warns without failing; new modules/splits must stay `<= 250 LOC` via the Strangler Pattern. *(Updates: `ADR-0003` slimmed `src/lib/offline-sync.ts` to `109 LOC` and `src/lib/store/use-app-store.ts` to `64 LOC`; `P2-3` Round 1 split `src/app/actions/transactions.ts` to `220 LOC` (`hardFail: true`), leaving `25` files `> 250 LOC` across `src/` — `22` production + `3` test files including `app-store.test.ts` and `auth.ts` — and only `2` warnings in `drift:check`.)*
 
 ### P2-4: Stale Stack & Migration Documentation in `README.md`
 

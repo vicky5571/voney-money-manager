@@ -6,6 +6,11 @@ Format: `[YYYY-MM-DD] <type>(<scope>): <description>` with Spec/Plan/Refs/Verifi
 
 ## [2026-12-22]
 
+- `fix(store)`: use integer-cents arithmetic in optimistic reducers (`P2-1`, Option A)
+  - Added file-local `shiftMoney` helper using `toCents()` in `src/lib/store/optimistic-reducers.ts` (`243` -> `234 LOC`, `hardFail: true`) across `applyAddTransaction`, `applySettleTransaction`, and `applyDeleteTransaction` to eliminate IEEE-754 float drift on decimal inputs.
+  - Added float-drift regression test in `src/lib/__tests__/app-store.test.ts` (`0.1 + 0.2 === 0.3`, settle, and delete).
+  - Verification: `npm run drift:check` (`0` violations, `2` legacy warnings), `npm test` (`111` passed, `0` failed, `3` env-gated skipped in `rls.test.ts`), `npm run lint` (`0` errors), `npm run build:check` (`0` errors).
+
 - `refactor(transactions)`: split `src/app/actions/transactions.ts` into `query-helpers.ts`, `transaction-reads.ts`, and slim coordinator (`P2-3`, Round 1)
   - Created `src/lib/transactions/query-helpers.ts` (`40 LOC`: `normalizeAccountLabel`, `toDeterministicUuid`, `sanitizeSearch`) and `src/lib/transactions/transaction-reads.ts` (`145 LOC`: `getTransactionsInClient`, `getTransactionCountsInClient`, `getTransactionsForExportInClient`, `getTransactionByIdInClient`).
   - Slimmed `src/app/actions/transactions.ts` (`417` -> `220 LOC`) with file-local `requireAuth()`, preserving all 12 exported Server Actions and `FinancialHealthResult` re-export unchanged (zero caller edits outside contract test).
