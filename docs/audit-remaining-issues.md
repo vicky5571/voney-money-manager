@@ -51,7 +51,7 @@ The two primary architectural/security issues—cross-tenant RPC tampering + non
 ### P1-2: Soft-Delete (`deleted_at`) Inconsistency & Swallowed Read Error *(Resolved Locally — `ADR-0004`)*
 
 - **Status:** Soft-delete standardization across `accounts`, `budgets`, and `recurring_bills`, atomic `deleteAccountInTx` archiving (soft-deleting active `recurring_bills` while preserving `transactions`), migration `0013_archived_account_ledger_support.sql`, `tx-writes.ts` archived-account reconciliation, `(Archived)` display labels + edit-page option preservation, delete warning copy, and `getRecurringBills()` error propagation are **implemented and verified locally**.
-- **Remaining:** Apply `supabase/migrations/0013_archived_account_ledger_support.sql` via `npm run db:migrate` alongside Vercel deploy.
+- **Remaining:** None locally or in DB (`0013` applied `2026-12-19T12:23:40.740Z`). Confirm Vercel deploy matches `b32478b`+.
 
 ### P1-3: Critical Test Gaps & Non-Standard Test Wrappers *(Mostly Resolved — `ADR-0003`)*
 
@@ -82,10 +82,9 @@ Observed `wc -l` counts at `HEAD` (`1bd8b31`):
 
 - **Note:** Currently `drift:check` warns without failing; new modules/splits must stay `<= 250 LOC` via the Strangler Pattern. *(Updates: `ADR-0003` slimmed `src/lib/offline-sync.ts` to `109 LOC` and `src/lib/store/use-app-store.ts` to `64 LOC`; `P2-3` Round 1 split `src/app/actions/transactions.ts` to `220 LOC` (`hardFail: true`), leaving `25` files `> 250 LOC` across `src/` — `22` production + `3` test files including `app-store.test.ts` and `auth.ts` — and only `2` warnings in `drift:check`.)*
 
-### P2-4: Stale Stack & Migration Documentation in `README.md`
+### P2-4: Stale Stack & Migration Documentation in `README.md` *(Resolved Locally)*
 
-- **Evidence:** `README.md` (`5`, `67`, `75`, `190`, `204`) still states Next.js 15, GSAP, and `npm run db:push` (actual codebase uses Next.js `16.3.1`, `motion`, and `npm run db:migrate` against `supabase/migrations/*.sql`; `AGENTS.md` forbids `npm run db:push`).
-- **Impact:** Misleads developers/tools about supported commands and dependencies (`db:push` risks clobbering SQL RLS/triggers/RPCs).
+- **Status:** Rewrote `README.md` to reflect Next.js `16.3.1` / React `19.2.8` / `src/proxy.ts`, `motion` (replacing GSAP), Zustand v5, Zod v4, `Asia/Jakarta` + cents helpers, hybrid Drizzle (`withAuthDb` on `:6543`) + `@supabase/ssr`/SQL RPCs (`0001`–`0013`), `recurring_bills` soft deletes, Node `20.6+`, `:5432` vs `:6543` guidance, `npm run db:migrate` (with explicit warning against `npm run db:push`), current `npm test` / `drift:check` / `test:rls*` commands, `capacitor-web/offline.html` + stale APK rebuild notice, `/login` Demo Account mention (no password literals), live repo tree, and factual `"private": true` / no `LICENSE` status. See `docs/superpowers/specs/2026-12-22-p2-4-readme-sync-design.md`.
 
 ### P3-1: SQL Idempotency Pre-Check Race Window in `create_transfer`
 

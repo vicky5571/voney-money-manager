@@ -2,7 +2,8 @@
 
 <div align="center">
 
-![Next.js](https://img.shields.io/badge/Next.js-15%20(App%20Router)-black?style=for-the-badge&logo=next.js)
+![Next.js](https://img.shields.io/badge/Next.js-16.3%20(App%20Router)-black?style=for-the-badge&logo=next.js)
+![React](https://img.shields.io/badge/React-19-149ECA?style=for-the-badge&logo=react)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=for-the-badge&logo=typescript)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8?style=for-the-badge&logo=tailwindcss)
 ![Capacitor](https://img.shields.io/badge/Capacitor-v8-119EFF?style=for-the-badge&logo=capacitor)
@@ -57,22 +58,25 @@
 
 ### 🛡️ 7. Precision Math & Soft Deletes
 - **Integer Cents Conversion**: Uses `toCents()` and `fromCents()` integer math in `lib/utils.ts` to prevent IEEE-754 floating-point drift.
-- **Soft Deletes (`deleted_at`)**: Safeguards transactions, budgets, and accounts with audit trail protection.
+- **Soft Deletes (`deleted_at`)**: Safeguards transactions, budgets, accounts (archived with preserved ledger history), and recurring bills (`ADR-0004`).
 - **Composite DB Indexes**: Optimized PostgreSQL indexes on `(user_id, transaction_date DESC)` and `(user_id, month, year)`.
 
 ---
 
 ## 🛠️ Tech Stack
 
-- **Framework**: [Next.js 15](https://nextjs.org/) (App Router, Server Components & Server Actions)
-- **Language**: [TypeScript](https://www.typescriptlang.org/) (Strict Mode)
-- **Mobile Native**: [Capacitor 8](https://capacitorjs.com/) (Haptics, Status Bar, Splash Screen, Push Notifications)
-- **Database**: [Supabase](https://supabase.com/) (PostgreSQL with Row Level Security & Auth)
-- **ORM & Migrations**: [Drizzle ORM](https://orm.drizzle.team/) & custom migration runner
+- **Framework**: [Next.js 16.3.1](https://nextjs.org/) (App Router, React `19.2.8`, Server Components, Server Actions, `src/proxy.ts` route guard)
+- **Language**: [TypeScript 5](https://www.typescriptlang.org/) (Strict Mode)
+- **State & Validation**: [Zustand v5](https://zustand-demo.pmnd.rs/) (`localStorage` offline sync queue), [Zod v4](https://zod.dev/)
+- **Mobile Native**: [Capacitor 8](https://capacitorjs.com/) (Haptics, Status Bar, Splash Screen, Push Notifications, Share, tracked offline fallback `capacitor-web/offline.html`)
+- **Database & Auth**: [Supabase](https://supabase.com/) (PostgreSQL with Row Level Security, `@supabase/ssr` Auth, hardened `SECURITY DEFINER` RPCs)
+- **ORM & Migrations**: Hybrid [Drizzle ORM](https://orm.drizzle.team/) (`withAuthDb` transaction-local RLS on Supavisor `:6543`, `prepare: false`) + `@supabase/ssr`/SQL RPCs (`ADR-0002`); SQL migrations `0001`–`0013` via `scripts/migrate.ts`
+- **Time & Money**: `Asia/Jakarta` (`UTC+7`) calendar helpers & integer-cents math (`toCents` / `fromCents` / `sumAmounts`) in `src/lib/utils.ts`
 - **Styling**: [Tailwind CSS v4](https://tailwindcss.com/)
 - **Icons**: [Lucide React](https://lucide.dev/)
 - **Charts**: [Recharts](https://recharts.org/) (Dynamic SSR-safe imports)
-- **Animation**: [GSAP](https://greensock.com/gsap/)
+- **Animation**: [Motion](https://motion.dev/) (`motion ^13.1.1`)
+- **Testing**: Node.js native test runner via `tsx` (`tsx --test`)
 - **Deployment**: [Vercel](https://vercel.com/)
 
 ---
@@ -80,7 +84,7 @@
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js 18+ or 20+
+- Node.js `20.6+` (required for `--env-file=.env.local` in npm scripts)
 - npm, pnpm, or yarn
 - A [Supabase](https://supabase.com) project
 
@@ -105,8 +109,11 @@ Fill in your Supabase credentials:
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+# Direct connection (port 5432) for scripts/migrations (.env.example)
 DATABASE_URL=postgresql://postgres:[PASSWORD]@db.[PROJECT-ID].supabase.co:5432/postgres
 ```
+
+> **Vercel / Serverless Runtime (`DATABASE_URL`):** Production & Preview serverless environments MUST use Supabase's Supavisor **transaction pooler** on **`port 6543`** (compatible with `prepare: false` in `src/lib/db/pool-options.ts`). Never use direct `:5432` in serverless runtime.
 
 ### 4. Run Database Migrations
 Apply all schema tables, composite indexes, soft deletes, and triggers:
@@ -129,12 +136,13 @@ Open [http://localhost:3000](http://localhost:3000) on your browser.
   - `http://localhost:3000/?onboarding=step2`: Simulates wallet created (Step 2 "Add transaction" active)
   - `http://localhost:3000/?onboarding=step3`: Simulates wallet & transaction created (Step 3 "Set budget" active)
   - `http://localhost:3000/?onboarding=done`: Simulates all steps completed (hides the banner)
+- **Public Demo Account**: A one-tap Demo Account button is available directly on `/login` for portfolio previews (no credentials duplicated here; personal/family accounts stay isolated via PostgreSQL RLS).
 
 ---
 
 ## 🤖 Android App & Capacitor 8
 
-Voney is powered by **Capacitor 8** to provide a fast native Android app experience wrapping the live production server with native device features.
+Voney is powered by **Capacitor 8** to provide a fast native Android app experience wrapping the live production server with native device features and a tracked offline/HTTP error fallback (`capacitor-web/offline.html` via `server.errorPath`).
 
 ### Prerequisites for Android Builds
 - **Java (JDK 21)**: `brew install --cask temurin@21`
@@ -153,13 +161,13 @@ The compiled APK will be output to:
 android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-### 📥 Download APK (latest build — 5.4 MB)
+### 📥 Prebuilt APK Artifacts
 
-[![Download APK](https://img.shields.io/badge/Download-APK_5.4_MB-4F46E5?style=for-the-badge&logo=android)](./android-app/capacitor-debug.apk)
+> **Rebuild Notice:** `android-app/capacitor-debug.apk` (`~5.7 MB`, built `Aug 23`) predates `capacitor-web/offline.html` (`server.errorPath` in `f5d223f`). Run `npx cap sync android` and `cd android && ./gradlew assembleDebug` to bundle the latest wrapper changes.
 
 | Artifact | Size | Link |
 |---|---|---|
-| `capacitor-debug.apk` (Capacitor debug) | ~5.4 MB | [⬇️ Download](./android-app/capacitor-debug.apk) |
+| `capacitor-debug.apk` (Capacitor debug — pre-`offline.html`) | ~5.7 MB | [⬇️ Download](./android-app/capacitor-debug.apk) |
 | `app-release-signed.apk` (TWA legacy) | ~2.1 MB | [⬇️ Download](./android-app/app-release-signed.apk) |
 
 ### 📲 Installing on Device
@@ -176,19 +184,29 @@ npm run cap:open
 
 ## 🧪 Testing & Database
 
-### Running Unit Tests
-Voney includes lightweight unit tests for the Financial Health 4-pillar calculation algorithm:
+### Running Tests & Verification Gates
+Tests run via Node's native test runner (`tsx --test`):
 ```bash
-npx tsx src/lib/__tests__/financial-health.test.ts
+npm run drift:check       # Architectural invariants, SSOT, <= 250 LOC helpers, security
+npm test                  # Full unit & contract test suite (RLS tests env-gated)
+npm run test:smoke        # Core utils smoke test
+npm run test:rls:anon     # Live anon RLS check (requires Supabase URL & anon key)
+npm run lint              # ESLint (including React 19 rules)
+npm run build:check       # TypeScript strict check (tsc --noEmit)
+npm run build             # Next.js production build
 ```
 
+> **Live 2-User RLS Test (Non-Prod Only):** `npm run test:rls` executes destructive cross-tenant isolation tests only when `SUPABASE_ALLOW_DESTRUCTIVE_RLS_TESTS=1`, `SUPABASE_SERVICE_ROLE_KEY`, and `DATABASE_URL` point at a dedicated non-production/staging Supabase project.
+
 ### Database Schema & Migrations
-- Schema definitions: `src/lib/db/schema.ts`
-- SQL migrations: `supabase/migrations/`
-- Push schema directly to database:
+- Authoritative SQL migrations: `supabase/migrations/` (`0001`–`0013`)
+- Schema & TypeScript type map: `src/lib/db/schema.ts`
+- Apply migrations transactionally (tracked in `public._migrations`):
 ```bash
-npm run db:push
+npm run db:migrate
 ```
+
+> **Do NOT run `npm run db:push` against Supabase.** `drizzle-kit push` conflicts with SQL RLS policies, auth triggers, and hardened `SECURITY DEFINER` RPCs (`0011`–`0013`).
 
 ---
 
@@ -197,41 +215,39 @@ npm run db:push
 ```text
 voney-money-manager/
 ├── android/                    # Capacitor native Android project
-│   ├── app/                    # Android application module
-│   │   └── build/outputs/apk/  # Generated APK binaries
-│   └── capacitor.settings.gradle
+├── android-app/                # Prebuilt APK artifacts (capacitor-debug.apk, legacy TWA)
+├── capacitor-web/
+│   └── offline.html            # Tracked offline/HTTP errorPath screen
+├── docs/                       # ADRs, specs, plans, handovers, SESSION_STATE.md
+├── scripts/                    # migrate.ts, drift-check.ts, seed scripts
 ├── src/
-│   ├── app/                    # Next.js 15 App Router
-│   │   ├── (auth)/             # Login & Signup routes
-│   │   ├── (main)/             # Main layout & tab routes
-│   │   │   ├── page.tsx        # Dashboard page
-│   │   │   ├── add/            # Add Transaction & Transfer
-│   │   │   ├── transactions/   # Transaction list & Historical Health
-│   │   │   ├── budgets/        # Category budgets
-│   │   │   ├── accounts/       # Wallets & Account manager
-│   │   │   └── recurring/      # Recurring subscriptions manager
-│   │   ├── actions/            # Server Actions (CRUD & Mutations)
+│   ├── proxy.ts                # Next.js 16 session/route guard
+│   ├── app/                    # Next.js 16.3 App Router
+│   │   ├── (auth)/             # login, signup, forgot-password, reset-password
+│   │   ├── (main)/             # page, add, transactions, budgets, accounts, recurring, profile
+│   │   ├── actions/            # Server Actions (auth, accounts, budgets, categories, dashboard, recurring, transactions)
+│   │   ├── auth/callback/      # OAuth/recovery callback with redirect sanitization
 │   │   ├── manifest.ts         # Web App Manifest
 │   │   └── layout.tsx          # Root layout with PWAProvider
 │   ├── components/             # Reusable UI & Feature components
-│   │   ├── balance-card.tsx
-│   │   ├── financial-health-card.tsx
-│   │   ├── speed-keypad.tsx
-│   │   ├── category-grid.tsx
-│   │   └── ...
-│   ├── lib/                    # Business logic, helpers & DB
-│   │   ├── __tests__/          # Unit tests (financial health, RLS)
+│   ├── lib/
+│   │   ├── __tests__/          # node:test suites (unit, contract, env-gated RLS)
+│   │   ├── accounts/           # Balance adjustment & archive-only delete tx helpers
+│   │   ├── auth/               # Redirect sanitization
+│   │   ├── db/                 # Drizzle schema, withAuthDb, analytics & predicates
+│   │   ├── offline-sync/       # DI queue storage & sync runner (+ facade offline-sync.ts)
+│   │   ├── store/              # Zustand store & integer-cents optimistic reducers
+│   │   ├── transactions/       # Query helpers, read queries, ledger RPCs & tx writes
+│   │   ├── validations/        # Centralized Zod v4 schemas
+│   │   ├── supabase/           # Server & browser clients
 │   │   ├── financial-health.ts # Health score & forecast engine
-│   │   ├── offline-sync.ts     # Offline queue & auto-sync
-│   │   ├── utils.ts            # Cents math & currency formatters
-│   │   ├── db/schema.ts        # Drizzle ORM schema with indexes
-│   │   └── supabase/           # Server & browser clients
+│   │   └── utils.ts            # Cents math, Asia/Jakarta date helpers & formatters
 │   └── constants/              # Categories, colors & icons
-├── capacitor.config.ts         # Capacitor 8 configuration
+├── capacitor.config.ts         # Capacitor 8 configuration (webDir: capacitor-web)
 ├── supabase/
-│   └── migrations/             # SQL database migrations
+│   └── migrations/             # Authoritative SQL migrations (0001–0013)
 └── public/
-    ├── sw.js                   # Service Worker
+    ├── sw.js                   # Static-asset-only Service Worker
     └── icons/                  # App icons
 ```
 
@@ -239,4 +255,4 @@ voney-money-manager/
 
 ## 📄 License
 
-This project is licensed under the **MIT License**.
+Private repository (`"private": true` in `package.json`). No `LICENSE` file is currently present in the repository root.

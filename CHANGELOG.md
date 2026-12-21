@@ -6,6 +6,13 @@ Format: `[YYYY-MM-DD] <type>(<scope>): <description>` with Spec/Plan/Refs/Verifi
 
 ## [2026-12-22]
 
+- `docs(readme)`: align `README.md` with current stack, hybrid DB, migrations, tests, and repo layout (`P2-4`, Option A)
+  - Updated badges, Tech Stack (`Next.js 16.3.1`, `React 19.2.8`, `src/proxy.ts`, `motion`, Zustand v5, Zod v4, `Asia/Jakarta` + cents helpers, hybrid Drizzle `withAuthDb` + `@supabase/ssr`/SQL RPCs `0001`–`0013`), and Soft Deletes (`recurring_bills`).
+  - Documented `Node.js 20.6+`, `:5432` (migrations) vs `:6543` (Vercel/serverless runtime), `npm run db:migrate` (explicit warning against `npm run db:push`), current `npm test` / `drift:check` / `test:rls*` commands, `capacitor-web/offline.html` + stale APK rebuild notice, `/login` Demo Account note (no password literals), live repo tree, and factual `"private": true` / no `LICENSE` status.
+  - Cleared stale `P1-2` "apply `0013`" note in `docs/audit-remaining-issues.md` and left `package.json` and `.env.example` untouched.
+  - Spec/Plan/Handover: `docs/superpowers/specs/2026-12-22-p2-4-readme-sync-design.md` | `docs/superpowers/plans/2026-12-22-p2-4-readme-sync.md` | `docs/handovers/2026-12-22-p2-4-readme-sync.md`
+  - Verification: stale `grep` (`0` hits), `db:push` (`warning line 209 only`), referenced paths exist (`OK`), `npm run drift:check` (`0` violations, `All 7 *-design.md spec(s) have matching plan files`, `2` legacy warnings).
+
 - `fix(store)`: use integer-cents arithmetic in optimistic reducers (`P2-1`, Option A)
   - Added file-local `shiftMoney` helper using `toCents()` in `src/lib/store/optimistic-reducers.ts` (`243` -> `234 LOC`, `hardFail: true`) across `applyAddTransaction`, `applySettleTransaction`, and `applyDeleteTransaction` to eliminate IEEE-754 float drift on decimal inputs.
   - Added float-drift regression test in `src/lib/__tests__/app-store.test.ts` (`0.1 + 0.2 === 0.3`, settle, and delete).

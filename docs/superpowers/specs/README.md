@@ -32,3 +32,4 @@ YYYY-MM-DD-<feature-slug>-design.md
 | 2026-12-20 | [2026-12-20-server-action-validation-errors-design.md](./2026-12-20-server-action-validation-errors-design.md) | Implemented Locally |
 | 2026-12-22 | [2026-12-22-p2-2-fallback-cleanup-capacitor-offline-design.md](./2026-12-22-p2-2-fallback-cleanup-capacitor-offline-design.md) | Implemented Locally |
 | 2026-12-22 | [2026-12-22-split-transactions-actions-design.md](./2026-12-22-split-transactions-actions-design.md) | Implemented Locally |
+| 2026-12-22 | [2026-12-22-p2-4-readme-sync-design.md](./2026-12-22-p2-4-readme-sync-design.md) | Implemented Locally |

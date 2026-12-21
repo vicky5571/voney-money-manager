@@ -35,3 +35,4 @@ Every `YYYY-MM-DD-<slug>-design.md` spec MUST have a matching plan file (`YYYY-M
 | 2026-12-20 | [2026-12-20-server-action-validation-errors.md](./2026-12-20-server-action-validation-errors.md) | Done Locally |
 | 2026-12-22 | [2026-12-22-p2-2-fallback-cleanup-capacitor-offline.md](./2026-12-22-p2-2-fallback-cleanup-capacitor-offline.md) | Done Locally |
 | 2026-12-22 | [2026-12-22-split-transactions-actions.md](./2026-12-22-split-transactions-actions.md) | Done Locally |
+| 2026-12-22 | [2026-12-22-p2-4-readme-sync.md](./2026-12-22-p2-4-readme-sync.md) | Done Locally |
