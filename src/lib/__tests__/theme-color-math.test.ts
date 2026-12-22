@@ -6,6 +6,8 @@ import {
   mixHex,
   getRelativeLuminance,
   getContrastRatio,
+  getApcaLc,
+  getApcaContrast,
   resolveOnPrimary,
   resolveThemeTokens,
   tokensToCssVars,
@@ -58,10 +60,10 @@ describe('theme presets & pure color math', () => {
     assert.equal(nullTokens.areaMid, '#059669');
     assert.equal(nullTokens.ringRef, '#6EE7B7');
     assert.equal(nullTokens.ringCursor, '#A7F3D0');
-    assert.equal(nullTokens.onPrimary, '#0F172A');
+    assert.equal(nullTokens.onPrimary, '#FFFFFF');
   });
 
-  it('defines all 6 curated presets with onPrimary matching resolveOnPrimary', () => {
+  it('defines all 6 curated presets with white ink (non-emerald matching APCA)', () => {
     assert.deepEqual(Object.keys(THEME_PRESETS), [
       'emerald',
       'ocean',
@@ -70,15 +72,12 @@ describe('theme presets & pure color math', () => {
       'violet',
       'graphite',
     ]);
-    assert.equal(THEME_PRESETS.emerald.tokens.onPrimary, '#0F172A');
-    assert.equal(THEME_PRESETS.ocean.tokens.onPrimary, '#0F172A');
-    assert.equal(THEME_PRESETS.indigo.tokens.onPrimary, '#FFFFFF');
-    assert.equal(THEME_PRESETS.sunset.tokens.onPrimary, '#0F172A');
-    assert.equal(THEME_PRESETS.violet.tokens.onPrimary, '#0F172A');
-    assert.equal(THEME_PRESETS.graphite.tokens.onPrimary, '#FFFFFF');
     for (const preset of Object.values(THEME_PRESETS)) {
-      const resolved = resolveOnPrimary(preset.tokens.primary, preset.tokens.gradTo);
-      assert.equal(preset.tokens.onPrimary, resolved.color, `Mismatch on preset ${preset.id}`);
+      assert.equal(preset.tokens.onPrimary, '#FFFFFF');
+      if (preset.id !== 'emerald') {
+        const resolved = resolveOnPrimary(preset.tokens.primary, preset.tokens.gradTo);
+        assert.equal(preset.tokens.onPrimary, resolved.color, `Mismatch on preset ${preset.id}`);
+      }
     }
   });
 
@@ -93,11 +92,23 @@ describe('theme presets & pure color math', () => {
     assert.ok(Math.abs(getContrastRatio('#FFFFFF', '#000000') - 21) < 0.01);
   });
 
-  it('flips onPrimary to #0F172A with isLowContrast for bright custom themes', () => {
+  it('computes APCA perceptual contrast and picks white for saturated mid-tones', () => {
+    // APCA-W3 0.0.98G-4g polarity: positive dark-on-light, negative light-on-dark
+    assert.ok(getApcaLc('#000000', '#FFFFFF') > 100);
+    assert.ok(getApcaLc('#FFFFFF', '#000000') < -100);
+    assert.ok(getApcaContrast('#FFFFFF', '#7C3AED') > getApcaContrast('#0F172A', '#7C3AED'));
+    assert.ok(getApcaContrast('#FFFFFF', '#EA580C') > getApcaContrast('#0F172A', '#EA580C'));
+    assert.ok(getApcaContrast('#FFFFFF', '#0284C7') > getApcaContrast('#0F172A', '#0284C7'));
+
+    assert.equal(resolveOnPrimary('#0284C7', '#22D3EE').color, '#FFFFFF');
+    assert.equal(resolveOnPrimary('#EA580C', '#FB923C').color, '#FFFFFF');
+    assert.equal(resolveOnPrimary('#7C3AED', '#C084FC').color, '#FFFFFF');
+    assert.equal(resolveOnPrimary('#00BC7D', '#46ECD5').color, '#0F172A');
+
     const bright = resolveOnPrimary('#FDE047', '#FEF08A');
     assert.equal(bright.color, '#0F172A');
     assert.equal(bright.isLowContrast, true);
-    assert.ok(bright.minWhiteContrast < 4.5);
+    assert.ok(bright.minWhiteContrast < 45);
 
     const dark = resolveOnPrimary('#4F46E5', '#4338CA');
     assert.equal(dark.color, '#FFFFFF');

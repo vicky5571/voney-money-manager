@@ -7,7 +7,8 @@ import {
 
 const DARK_INK = '#0F172A' as const;
 const LIGHT_INK = '#FFFFFF' as const;
-const WCAG_AA_THRESHOLD = 4.5;
+// APCA-W3 0.0.98G-4g threshold for large/bold UI text (hero balance & primary buttons).
+const APCA_MIN_CONTRAST = 45;
 
 export interface RgbColor {
   r: number;
@@ -17,6 +18,7 @@ export interface RgbColor {
 
 export interface OnPrimaryResolution {
   color: '#FFFFFF' | '#0F172A';
+  /** Worst-case APCA |Lc| contrast (0..108) of white text across primary and gradient midpoint. */
   minWhiteContrast: number;
   isLowContrast: boolean;
 }
@@ -75,24 +77,56 @@ export function getContrastRatio(hexA: string, hexB: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-/** Picks readable foreground ink (#FFFFFF or #0F172A) across primary and optional gradient end. */
-export function resolveOnPrimary(primaryHex: string, gradEndHex?: string): OnPrimaryResolution {
-  const whiteVsPrimary = getContrastRatio(LIGHT_INK, primaryHex);
-  const whiteVsEnd = gradEndHex ? getContrastRatio(LIGHT_INK, gradEndHex) : whiteVsPrimary;
-  const minWhiteContrast = Math.min(whiteVsPrimary, whiteVsEnd);
+function toApcaLuminance(hex: string): number {
+  const { r, g, b } = hexToRgb(hex);
+  const lin = (c: number) => Math.pow(c / 255, 2.4);
+  const y = 0.2126729 * lin(r) + 0.7151522 * lin(g) + 0.072175 * lin(b);
+  return y <= 0.022 ? y + Math.pow(0.022 - y, 1.414) : y;
+}
 
-  if (minWhiteContrast >= WCAG_AA_THRESHOLD) {
-    return { color: LIGHT_INK, minWhiteContrast, isLowContrast: false };
+/**
+ * Computes signed APCA-W3 (0.0.98G-4g) perceptual contrast Lc.
+ * Positive = dark text on light background; negative = light text on dark background.
+ */
+export function getApcaLc(textHex: string, bgHex: string): number {
+  const yTxt = toApcaLuminance(textHex);
+  const yBg = toApcaLuminance(bgHex);
+  if (Math.abs(yBg - yTxt) < 0.0005) return 0;
+
+  if (yBg > yTxt) {
+    const sapc = (Math.pow(yBg, 0.56) - Math.pow(yTxt, 0.57)) * 1.14;
+    return sapc < 0.1 ? 0 : (sapc - 0.027) * 100;
   }
 
-  const darkVsPrimary = getContrastRatio(DARK_INK, primaryHex);
-  const darkVsEnd = gradEndHex ? getContrastRatio(DARK_INK, gradEndHex) : darkVsPrimary;
-  const minDarkContrast = Math.min(darkVsPrimary, darkVsEnd);
+  const sapc = (Math.pow(yBg, 0.65) - Math.pow(yTxt, 0.62)) * 1.14;
+  return sapc > -0.1 ? 0 : (sapc + 0.027) * 100;
+}
+
+/** Computes unsigned APCA |Lc| perceptual contrast magnitude (0..108). */
+export function getApcaContrast(textHex: string, bgHex: string): number {
+  return Math.abs(getApcaLc(textHex, bgHex));
+}
+
+/**
+ * Picks readable foreground ink (#FFFFFF or #0F172A) using APCA perceptual contrast.
+ * Scores primary (solid buttons & card start) and gradient midpoint (where hero copy sits)
+ * so a bright far corner cannot override solid-button legibility.
+ */
+export function resolveOnPrimary(primaryHex: string, gradEndHex?: string): OnPrimaryResolution {
+  const midHex = gradEndHex ? mixHex(primaryHex, gradEndHex, 0.5) : primaryHex;
+  const whitePrimary = getApcaContrast(LIGHT_INK, primaryHex);
+  const whiteMid = getApcaContrast(LIGHT_INK, midHex);
+  const minWhiteContrast = Math.min(whitePrimary, whiteMid);
+
+  const darkPrimary = getApcaContrast(DARK_INK, primaryHex);
+  const darkMid = getApcaContrast(DARK_INK, midHex);
+  const avgWhite = (whitePrimary + whiteMid) / 2;
+  const avgDark = (darkPrimary + darkMid) / 2;
 
   return {
-    color: minDarkContrast >= minWhiteContrast ? DARK_INK : LIGHT_INK,
+    color: avgDark > avgWhite ? DARK_INK : LIGHT_INK,
     minWhiteContrast,
-    isLowContrast: true,
+    isLowContrast: minWhiteContrast < APCA_MIN_CONTRAST,
   };
 }
 
