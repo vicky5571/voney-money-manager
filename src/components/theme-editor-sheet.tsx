@@ -42,22 +42,23 @@ function ThemeEditorBody({ titleId, onClose }: { titleId: string; onClose: () =>
     return { primary: p.data, gradientEnd: g.data, glowAccent: a.data };
   }, [primaryInput, gradEndInput, glowInput]);
 
+  const isDraftChangedFromTokens =
+    parsedCustom !== null &&
+    (parsedCustom.primary !== tokens.primary ||
+      parsedCustom.gradientEnd !== tokens.gradTo ||
+      parsedCustom.glowAccent !== tokens.glow2);
+
   const previewTokens = useMemo(
     () =>
-      parsedCustom
-        ? resolveThemeTokens({
-            mode: 'custom',
-            presetId: config?.presetId ?? DEFAULT_THEME_PRESET_ID,
-            custom: parsedCustom,
-            updatedAt: 0,
-          })
+      isDraftChangedFromTokens && parsedCustom
+        ? resolveThemeTokens({ mode: 'custom', presetId: config?.presetId ?? DEFAULT_THEME_PRESET_ID, custom: parsedCustom, updatedAt: 0 })
         : tokens,
-    [parsedCustom, config?.presetId, tokens],
+    [isDraftChangedFromTokens, parsedCustom, config?.presetId, tokens],
   );
 
   const contrast = useMemo(
-    () => (parsedCustom ? resolveOnPrimary(parsedCustom.primary, parsedCustom.gradientEnd) : null),
-    [parsedCustom],
+    () => (isDraftChangedFromTokens && parsedCustom ? resolveOnPrimary(parsedCustom.primary, parsedCustom.gradientEnd) : null),
+    [isDraftChangedFromTokens, parsedCustom],
   );
 
   const isDefaultActive =
@@ -68,11 +69,6 @@ function ThemeEditorBody({ titleId, onClose }: { titleId: string; onClose: () =>
     config.custom.primary === parsedCustom.primary &&
     config.custom.gradientEnd === parsedCustom.gradientEnd &&
     config.custom.glowAccent === parsedCustom.glowAccent;
-  const isDraftChangedFromTokens =
-    parsedCustom !== null &&
-    (parsedCustom.primary !== tokens.primary ||
-      parsedCustom.gradientEnd !== tokens.gradTo ||
-      parsedCustom.glowAccent !== tokens.glow2);
 
   const handlePresetTap = async (presetId: ThemePresetId) => {
     const preset = THEME_PRESET_LIST.find((p) => p.id === presetId);
@@ -186,7 +182,7 @@ function ThemeEditorBody({ titleId, onClose }: { titleId: string; onClose: () =>
         tokens={tokens}
         isValid={parsedCustom !== null}
         contrast={contrast}
-        disabled={isBusy || !parsedCustom || matchesSavedCustom}
+        disabled={isBusy || !parsedCustom || matchesSavedCustom || !isDraftChangedFromTokens}
         onChangePrimary={setPrimaryInput}
         onChangeGradEnd={setGradEndInput}
         onChangeGlow={setGlowInput}

@@ -58,10 +58,10 @@ describe('theme presets & pure color math', () => {
     assert.equal(nullTokens.areaMid, '#059669');
     assert.equal(nullTokens.ringRef, '#6EE7B7');
     assert.equal(nullTokens.ringCursor, '#A7F3D0');
-    assert.equal(nullTokens.onPrimary, '#FFFFFF');
+    assert.equal(nullTokens.onPrimary, '#0F172A');
   });
 
-  it('defines all 6 curated presets cleanly', () => {
+  it('defines all 6 curated presets with onPrimary matching resolveOnPrimary', () => {
     assert.deepEqual(Object.keys(THEME_PRESETS), [
       'emerald',
       'ocean',
@@ -70,8 +70,15 @@ describe('theme presets & pure color math', () => {
       'violet',
       'graphite',
     ]);
+    assert.equal(THEME_PRESETS.emerald.tokens.onPrimary, '#0F172A');
+    assert.equal(THEME_PRESETS.ocean.tokens.onPrimary, '#0F172A');
+    assert.equal(THEME_PRESETS.indigo.tokens.onPrimary, '#FFFFFF');
+    assert.equal(THEME_PRESETS.sunset.tokens.onPrimary, '#0F172A');
+    assert.equal(THEME_PRESETS.violet.tokens.onPrimary, '#0F172A');
+    assert.equal(THEME_PRESETS.graphite.tokens.onPrimary, '#FFFFFF');
     for (const preset of Object.values(THEME_PRESETS)) {
-      assert.equal(preset.tokens.onPrimary, '#FFFFFF');
+      const resolved = resolveOnPrimary(preset.tokens.primary, preset.tokens.gradTo);
+      assert.equal(preset.tokens.onPrimary, resolved.color, `Mismatch on preset ${preset.id}`);
     }
   });
 

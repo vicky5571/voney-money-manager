@@ -107,7 +107,9 @@ export function ThemeCustomControls({
         <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-medium text-amber-900">
           <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
           <span>
-            Low contrast with white text — dark text will be used automatically for readability.
+            {contrast.color === '#0F172A'
+              ? 'Low contrast with white text — dark text will be used automatically for readability.'
+              : 'Low contrast on gradient — consider darkening Primary or Gradient End for readability.'}
           </span>
         </div>
       )}

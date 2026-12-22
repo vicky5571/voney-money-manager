@@ -29,7 +29,10 @@ export function ThemePreviewCard({ tokens, label }: ThemePreviewCardProps) {
         </p>
         <span
           className="inline-block mt-1.5 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider"
-          style={{ backgroundColor: 'rgb(255 255 255 / 0.22)' }}
+          style={{
+            backgroundColor:
+              tokens.onPrimary === '#0F172A' ? 'rgb(15 23 42 / 0.12)' : 'rgb(255 255 255 / 0.22)',
+          }}
         >
           Hero Card
         </span>
