@@ -26,3 +26,4 @@ Example: `0001-harden-increment-account-balance.md`
 | [0003](./0003-offline-sync-store-testability.md) | 2026-12-18 | Zero-Dependency DI Seams, Offline/Store Bug Fixes & Gated RLS Test Execution | Accepted & Implemented Locally (Non-prod 2-user `test:rls` pending staging DB) |
 | [0004](./0004-soft-delete-archive-accounts.md) | 2026-12-19 | Consistent Soft-Delete (`deleted_at`) & Archive-Only Account Deletion | Accepted & Implemented Locally (Migration `0013` pending remote deploy) |
 | [0005](./0005-create-transfer-idempotency-guard.md) | 2026-12-22 | `create_transfer` Subtransaction Idempotency Guard (`0014`) | Accepted & Implemented Locally (Migration `0014` pending remote `db:migrate`) |
+| [0006](./0006-user-color-theme-persistence.md) | 2026-12-22 | User-Customizable Brand Color Theme with Local-First Cache & DB Sync (`0015`) | Accepted (Planned — Ready for Implementation; `0015` not yet coded) |

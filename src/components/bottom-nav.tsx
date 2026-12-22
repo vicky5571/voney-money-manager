@@ -68,7 +68,7 @@ export function BottomNav() {
                 className={cn(
                   "group/nav relative flex flex-col items-center justify-center h-[62px] w-[62px] aspect-square shrink-0 rounded-[20px] transition-colors duration-200 min-h-[44px] min-w-[44px] cursor-pointer",
                   isActive
-                    ? "text-emerald-500"
+                    ? "text-brand-primary"
                     : "text-gray-400 hover:text-gray-600",
                 )}
                 aria-label={item.name}
@@ -112,7 +112,7 @@ export function BottomNav() {
                         className="absolute inset-[-60%] origin-center will-change-transform animate-gold-spin"
                         style={{
                           background:
-                            "conic-gradient(from 220deg, #6FF7CC 0%, #44EBCF 16%, #ADFA1F 33%, #C8FF5A 50%, #89F5A0 66%, #37D8C5 82%, #6FF7CC 100%)",
+                            "conic-gradient(from 220deg, var(--brand-glow-1) 0%, var(--brand-glow-2) 16%, var(--brand-glow-3) 33%, var(--brand-glow-4) 50%, var(--brand-glow-5) 66%, var(--brand-glow-6) 82%, var(--brand-glow-1) 100%)",
                         }}
                       />
                     </motion.span>
@@ -149,8 +149,8 @@ export function BottomNav() {
                       className={cn(
                         "flex items-center justify-center w-8 h-8 rounded-xl transition-colors",
                         isActive
-                          ? "bg-emerald-500 text-white shadow-xs"
-                          : "bg-emerald-50 text-emerald-500",
+                          ? "bg-brand-primary text-brand-on-primary shadow-xs"
+                          : "bg-brand-soft text-brand-primary",
                       )}
                     >
                       <Icon size={20} strokeWidth={2.8} />
@@ -166,7 +166,7 @@ export function BottomNav() {
                         className={cn(
                           "text-[7.5px] sm:text-[8px] mt-0.5 leading-none tracking-tight whitespace-nowrap text-center select-none",
                           isActive
-                            ? "font-bold text-emerald-500"
+                            ? "font-bold text-brand-primary"
                             : "font-medium text-gray-500",
                         )}
                       >

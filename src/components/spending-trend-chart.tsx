@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import { formatCurrency } from "@/lib/utils";
+import { useTheme } from "@/lib/hooks/use-theme";
 
 export interface SpendingTrendPoint {
   date: string;
@@ -42,6 +43,7 @@ function TrendTooltip({ active, payload, label }: TrendTooltipProps) {
 }
 
 export function SpendingTrendChart({ data }: SpendingTrendChartProps) {
+  const { tokens } = useTheme();
   const [days, setDays] = useState<7 | 30>(7);
   const chartData = useMemo(() => data.slice(-days), [data, days]);
   const total = chartData.reduce((sum, point) => sum + point.amount, 0);
@@ -64,7 +66,7 @@ export function SpendingTrendChart({ data }: SpendingTrendChartProps) {
               onClick={() => setDays(range)}
               className={`min-h-8 rounded-md px-2.5 text-xs font-semibold transition-colors ${
                 days === range
-                  ? "bg-white text-emerald-500 shadow-sm"
+                  ? "bg-white text-brand-primary shadow-sm"
                   : "text-gray-500"
               }`}
               aria-pressed={days === range}
@@ -83,12 +85,12 @@ export function SpendingTrendChart({ data }: SpendingTrendChartProps) {
           >
             <defs>
               <linearGradient id="spending-area" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#44EBCF" stopOpacity={0.35} />
-                <stop offset="60%" stopColor="#059669" stopOpacity={0.08} />
-                <stop offset="100%" stopColor="#059669" stopOpacity={0.0} />
+                <stop offset="0%" stopColor={tokens.glow2} stopOpacity={0.35} />
+                <stop offset="60%" stopColor={tokens.areaMid} stopOpacity={0.08} />
+                <stop offset="100%" stopColor={tokens.areaMid} stopOpacity={0.0} />
               </linearGradient>
 
-              {/* Moving Cyber-Mint & Neon Lime gradient */}
+              {/* Moving Brand Glow gradient */}
               <linearGradient
                 id="glowing-line-gradient"
                 x1="0%"
@@ -96,26 +98,26 @@ export function SpendingTrendChart({ data }: SpendingTrendChartProps) {
                 x2="100%"
                 y2="0%"
               >
-                <stop offset="0%" stopColor="#44EBCF">
+                <stop offset="0%" stopColor={tokens.glow2}>
                   <animate
                     attributeName="stop-color"
-                    values="#44EBCF;#ADFA1F;#6FF7CC;#37D8C5;#44EBCF"
+                    values={`${tokens.glow2};${tokens.glow3};${tokens.glow1};${tokens.glow6};${tokens.glow2}`}
                     dur="4s"
                     repeatCount="indefinite"
                   />
                 </stop>
-                <stop offset="50%" stopColor="#ADFA1F">
+                <stop offset="50%" stopColor={tokens.glow3}>
                   <animate
                     attributeName="stop-color"
-                    values="#ADFA1F;#6FF7CC;#37D8C5;#44EBCF;#ADFA1F"
+                    values={`${tokens.glow3};${tokens.glow1};${tokens.glow6};${tokens.glow2};${tokens.glow3}`}
                     dur="4s"
                     repeatCount="indefinite"
                   />
                 </stop>
-                <stop offset="100%" stopColor="#6FF7CC">
+                <stop offset="100%" stopColor={tokens.glow1}>
                   <animate
                     attributeName="stop-color"
-                    values="#6FF7CC;#37D8C5;#44EBCF;#ADFA1F;#6FF7CC"
+                    values={`${tokens.glow1};${tokens.glow6};${tokens.glow2};${tokens.glow3};${tokens.glow1}`}
                     dur="4s"
                     repeatCount="indefinite"
                   />
@@ -134,7 +136,7 @@ export function SpendingTrendChart({ data }: SpendingTrendChartProps) {
                   dx="0"
                   dy="0"
                   stdDeviation="2.5"
-                  floodColor="#44EBCF"
+                  floodColor={tokens.glow2}
                   floodOpacity="0.6"
                 />
               </filter>
@@ -151,19 +153,19 @@ export function SpendingTrendChart({ data }: SpendingTrendChartProps) {
             {todayLabel && (
               <ReferenceLine
                 x={todayLabel}
-                stroke="#6EE7B7"
+                stroke={tokens.ringRef}
                 strokeDasharray="3 3"
                 label={{
                   value: "Today",
                   position: "insideTopRight",
-                  fill: "#059669",
+                  fill: tokens.metaColor,
                   fontSize: 10,
                 }}
               />
             )}
             <Tooltip
               content={<TrendTooltip />}
-              cursor={{ stroke: "#A7F3D0", strokeWidth: 1 }}
+              cursor={{ stroke: tokens.ringCursor, strokeWidth: 1 }}
             />
             <Area
               type="monotone"
@@ -174,7 +176,7 @@ export function SpendingTrendChart({ data }: SpendingTrendChartProps) {
               filter="url(#neon-glow)"
               activeDot={{
                 r: 6,
-                fill: "#44EBCF",
+                fill: tokens.glow2,
                 stroke: "#FFFFFF",
                 strokeWidth: 2.5,
               }}

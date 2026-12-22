@@ -475,7 +475,7 @@ export function DashboardClient({
           {/* Profile Avatar Button */}
           <Link
             href="/profile"
-            className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-500 text-white shadow-sm flex items-center justify-center font-bold text-xs shrink-0 active:scale-95 transition-transform"
+            className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-gradient-to-br from-brand-grad-from to-brand-grad-to text-brand-on-primary shadow-sm flex items-center justify-center font-bold text-xs shrink-0 active:scale-95 transition-transform"
             aria-label="My Profile & Settings"
           >
             {(displayName?.[0] || "U").toUpperCase()}

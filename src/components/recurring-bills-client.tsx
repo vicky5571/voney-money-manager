@@ -216,17 +216,17 @@ export function RecurringBillsClient({
   return (
     <div className="px-4 pt-6 pb-28 max-w-md mx-auto space-y-6">
       {/* Header Summary Card */}
-      <div className="bg-gradient-to-br from-emerald-500 to-emerald-500 rounded-3xl p-6 text-white shadow-md space-y-3">
+      <div className="bg-gradient-to-br from-brand-grad-from via-brand-grad-via to-brand-grad-to rounded-3xl p-6 text-brand-on-primary shadow-md space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-emerald-200">
+          <span className="text-xs font-bold uppercase tracking-wider text-brand-on-primary/80">
             Recurring Bills & Subs
           </span>
-          <span className="text-xs px-2.5 py-0.5 rounded-full bg-white/20 text-white font-bold backdrop-blur-sm">
+          <span className="text-xs px-2.5 py-0.5 rounded-full bg-white/20 text-brand-on-primary font-bold backdrop-blur-sm">
             {bills.filter((b) => b.is_active).length} Active
           </span>
         </div>
         <div>
-          <p className="text-xs text-emerald-100 font-medium">
+          <p className="text-xs text-brand-on-primary/85 font-medium">
             Est. Monthly Total
           </p>
           <p className="text-3xl font-extrabold tracking-tight mt-0.5">

@@ -2,6 +2,7 @@
 
 import { motion } from "motion/react";
 import { formatCurrency } from "@/lib/utils";
+import { useTheme } from "@/lib/hooks/use-theme";
 import { AlertTriangle, Plus } from "lucide-react";
 
 interface BudgetSummaryGaugeProps {
@@ -17,6 +18,7 @@ export function BudgetSummaryGauge({
   daysLeft,
   onAddBudget,
 }: BudgetSummaryGaugeProps) {
+  const { tokens } = useTheme();
   const remaining = totalBudget - totalSpent;
   const amountYouCanSpend = Math.max(0, remaining);
   const isOverBudget = totalSpent > totalBudget && totalBudget > 0;
@@ -48,26 +50,26 @@ export function BudgetSummaryGauge({
               x2="100%"
               y2="0%"
             >
-              <stop offset="0%" stopColor="#44EBCF">
+              <stop offset="0%" stopColor={tokens.glow2}>
                 <animate
                   attributeName="stop-color"
-                  values="#44EBCF;#ADFA1F;#6FF7CC;#37D8C5;#44EBCF"
+                  values={`${tokens.glow2};${tokens.glow3};${tokens.glow1};${tokens.glow6};${tokens.glow2}`}
                   dur="4s"
                   repeatCount="indefinite"
                 />
               </stop>
-              <stop offset="50%" stopColor="#ADFA1F">
+              <stop offset="50%" stopColor={tokens.glow3}>
                 <animate
                   attributeName="stop-color"
-                  values="#ADFA1F;#6FF7CC;#37D8C5;#44EBCF;#ADFA1F"
+                  values={`${tokens.glow3};${tokens.glow1};${tokens.glow6};${tokens.glow2};${tokens.glow3}`}
                   dur="4s"
                   repeatCount="indefinite"
                 />
               </stop>
-              <stop offset="100%" stopColor="#6FF7CC">
+              <stop offset="100%" stopColor={tokens.glow1}>
                 <animate
                   attributeName="stop-color"
-                  values="#6FF7CC;#37D8C5;#44EBCF;#ADFA1F;#6FF7CC"
+                  values={`${tokens.glow1};${tokens.glow6};${tokens.glow2};${tokens.glow3};${tokens.glow1}`}
                   dur="4s"
                   repeatCount="indefinite"
                 />
@@ -114,7 +116,7 @@ export function BudgetSummaryGauge({
                     ? "#EF4444"
                     : remainingPercentage < 35
                       ? "#F59E0B"
-                      : "#44EBCF"
+                      : tokens.glow2
                 }
                 floodOpacity="0.6"
               />

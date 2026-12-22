@@ -1,5 +1,6 @@
-import { pgTable, uuid, text, timestamp, decimal, integer, boolean, date, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, timestamp, decimal, integer, boolean, date, index, jsonb } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
+import type { ThemeConfigRecord } from '@/lib/validations/theme';
 
 /**
  * Users Table
@@ -9,6 +10,7 @@ export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
   email: text('email').notNull().unique(),
   displayName: text('display_name').notNull(),
+  themeConfig: jsonb('theme_config').$type<ThemeConfigRecord | null>(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 

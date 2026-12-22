@@ -8,11 +8,20 @@
 
 **Date:** 2026-12-22  
 **Active Branch:** `vicky`  
-**Deployment Status:** **REMOTE MIGRATIONS `0001`–`0013` APPLIED (`0013` at `2026-12-19T12:23:40.740Z`); `P3-1` / MIGRATION `0014` IMPLEMENTED LOCALLY (PENDING `db:migrate`); VERIFICATION GATES GREEN**
+**Deployment Status:** **REMOTE MIGRATIONS `0001`–`0013` APPLIED (`0013` at `2026-12-19T12:23:40.740Z`); `P3-1` (`0014`) & USER COLOR THEME (`0015`, `ADR-0006`) IMPLEMENTED LOCALLY (BOTH PENDING `db:migrate`); VERIFICATION GATES GREEN**
 
 ---
 
 ## Completed Recently (`2026-12-18` – `2026-12-22`)
+
+0. **User-Customizable Brand Color Theme (`ADR-0006`, Option C, Migration `0015`):**
+   - **Migration & Validation SSOT:** Added `supabase/migrations/0015_user_theme_config.sql` (nullable `theme_config JSONB DEFAULT NULL` + `users_theme_config_object_check` `<= 512` bytes, zero `p_user_id` / `DROP` / `handle_new_user()` edits), `src/lib/validations/theme.ts` (`75 LOC`), and `users.themeConfig` in `src/lib/db/schema.ts`.
+   - **Theme Engine & CSS Tokens:** Added `src/lib/theme/presets.ts` (`180 LOC`, 6 curated presets defaulting to exact Voney Emerald hexes), `src/lib/theme/color-math.ts` (`161 LOC`, linear mix, WCAG luminance/contrast, `resolveOnPrimary`, `resolveThemeTokens`, `tokensToCssVars`), and `:root` / `@theme inline` `--brand-*` tokens + native `<dialog>` scroll containment in `src/app/globals.css`.
+   - **Local-First Storage, Action & Zero-Flash SSR:** Split pure DI storage/reconciliation into `src/lib/theme/theme-storage.ts` (`214 LOC`) and browser DOM/cookie adapters into `src/lib/theme/theme-browser.ts` (`111 LOC`). Added `src/lib/theme/server-theme.ts` (`46 LOC`), `src/app/actions/theme.ts` (`51 LOC` on `@supabase/ssr`; `auth.ts` untouched), `src/lib/hooks/use-theme.ts` (`81 LOC`, `useSyncExternalStore`), and `src/components/theme-sync-bridge.tsx` (`35 LOC`). Wired `src/app/layout.tsx` (`77 LOC`, cookie SSR CSS vars + dynamic `generateViewport()`) and `src/app/(main)/layout.tsx`.
+   - **Profile Theme Editor UI (Strangler Extraction):** Added `src/components/theme-preview-card.tsx` (`57 LOC`), `src/components/theme-custom-controls.tsx` (`125 LOC`), and `src/components/theme-editor-sheet.tsx` (`250 LOC`, native `<dialog closedby="any">` with Safari pointer light-dismiss fallback), plus compact `Color Theme` trigger & avatar token swap in `src/components/profile-client.tsx`.
+   - **Brand Surface Wiring & Drift Check:** Rewired `balance-card.tsx`, `accounts-client.tsx`, `recurring-bills-client.tsx`, `financial-health-card.tsx`, `bottom-nav.tsx`, `budget-summary-gauge.tsx`, `spending-trend-chart.tsx`, `budget-chart.tsx`, `dashboard-client.tsx` (avatar only), `pwa-provider.tsx` (banner icon & install CTA), and all 4 auth pages (keeping semantic green/amber/red and Demo Account checkmarks fixed). Registered all 12 new runtime modules as `hardFail: true` in `scripts/drift-check.ts`.
+   - **Unit Tests:** Added `theme-migration-contract.test.ts`, `theme-validation.test.ts`, `theme-color-math.test.ts`, and `theme-storage.test.ts` (`21` new tests). Gates: `drift:check` (`0` violations, `2` legacy warnings), `npm test` (`134` passed, `0` failed, `3` env-gated skipped in `rls.test.ts`), `npm run lint` (`0` errors), `npm run build:check` (`0` errors), `npm run build` (passed; `generateViewport()` + `cookies()` verified on Next.js `16.3.1`).
+   - **Remote Status:** `npm run db:migrate` was **not** run; pending explicit user approval (`0014` and `0015` are both pending remote apply). Manual browser QA (online/offline/reset/bright-custom/shared-device switch) remains pending.
 
 1. **`create_transfer` Subtransaction Idempotency Guard (`P3-1`, `ADR-0005`, Option C):**
    - **Migration `0014` (`supabase/migrations/0014_create_transfer_idempotency_guard.sql`):** Replaced `public.create_transfer(...)` (leaving immutable `0012` untouched) with identical 7-parameter signature, `SECURITY DEFINER`, `SET search_path = ''`, `auth.uid()`, `'NaN'::numeric` guard, schema-qualified objects, and grants. Kept pre-lock `EXISTS` (safe after wallet archiving / soft delete) and wrapped `FOR UPDATE`, post-lock `EXISTS`, `Transfer` category lookup/insert, both `UPDATE public.accounts`, and `INSERT INTO public.transactions` inside one `BEGIN ... EXCEPTION WHEN unique_violation` block returning `already_exists: true` strictly when `p_out_tx_id` is owned by `v_user_id` (`RAISE;` otherwise).
@@ -60,6 +69,9 @@
 
 ## Pending / Next Pickup Instructions
 
+0. **User-Customizable Brand Color Theme — Implemented Locally (`ADR-0006`, Option C, Migration `0015`):**
+   - **Pending:** Remote `npm run db:migrate` (wait for explicit user approval — **both `0014` and `0015` are pending remote apply**) and manual browser QA checklist (online preset switch + hard refresh zero-flash, custom `#FDE047` dark ink + warning, offline edit -> reconnect sync, logout -> `/login` keeps theme -> login as User B resets cleanly).
+   - **Follow-up note:** `Create Budget` (`budget-summary-gauge.tsx:231`) and `Add Subscription` (`recurring-bills-client.tsx:250`) CTAs were intentionally left emerald per handover Section 3.8 / spec Section 4.4; confirm with user if they should also adopt `--brand-primary`.
 1. **Remote Deployment & Live RLS Verification (Verify Runtime Parity):**
    - `public._migrations` on the configured database already has `0001`–`0013` applied (`0011` at `2026-12-18T15:26:55.120Z`, `0012` at `2026-12-18T15:26:56.175Z`, `0013` at `2026-12-19T12:23:40.740Z`).
    - **Vercel Runtime Env Prerequisite:** Confirm `DATABASE_URL` in Vercel **Production & Preview** environment variables uses Supabase's Supavisor **transaction pooler** connection string (`port 6543`, `?pgbouncer=true` / `prepare: false` supported). Never use direct `:5432` in serverless runtime.

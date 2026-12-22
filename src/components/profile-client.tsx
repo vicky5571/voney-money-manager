@@ -20,6 +20,7 @@ import {
   ArrowLeft,
   Tags,
   KeyRound,
+  Palette,
 } from "lucide-react";
 import {
   updateUserProfile,
@@ -34,6 +35,9 @@ import {
   type CategoryItem,
 } from "@/components/category-manager-sheet";
 import { ChangePasswordModal } from "@/components/change-password-modal";
+import { ThemeEditorSheet } from "@/components/theme-editor-sheet";
+import { useTheme } from "@/lib/hooks/use-theme";
+import { getThemeDisplayLabel } from "@/lib/theme/color-math";
 
 interface ProfileClientProps {
   initialProfile: UserProfileData;
@@ -54,6 +58,8 @@ export function ProfileClient({
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const [showThemeEditor, setShowThemeEditor] = useState(false);
+  const { config: themeConfig, tokens: themeTokens } = useTheme();
   const [isLinkingGoogle, setIsLinkingGoogle] = useState(false);
   const [showUnlinkConfirm, setShowUnlinkConfirm] = useState(false);
   const [isUnlinkingGoogle, setIsUnlinkingGoogle] = useState(false);
@@ -200,7 +206,7 @@ export function ProfileClient({
 
       {/* User Info Hero Card */}
       <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm flex flex-col items-center text-center relative overflow-hidden">
-        <div className="w-20 h-20 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-500 text-white flex items-center justify-center text-2xl font-extrabold shadow-md mb-3 ring-4 ring-emerald-50">
+        <div className="w-20 h-20 rounded-full bg-gradient-to-br from-brand-grad-from to-brand-grad-to text-brand-on-primary flex items-center justify-center text-2xl font-extrabold shadow-md mb-3 ring-4 ring-brand-soft">
           {getInitials(profile.displayName)}
         </div>
 
@@ -504,6 +510,38 @@ export function ProfileClient({
           </div>
         )}
 
+        <button
+          type="button"
+          onClick={() => setShowThemeEditor(true)}
+          className="w-full flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors min-h-[48px] text-left cursor-pointer"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-brand-soft text-brand-primary flex items-center justify-center shrink-0">
+              <Palette size={18} />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-gray-900 dark:text-white">
+                Color Theme
+              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {getThemeDisplayLabel(themeConfig)}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="flex -space-x-1">
+              {[themeTokens.gradFrom, themeTokens.gradTo, themeTokens.glow2].map((hex, i) => (
+                <span
+                  key={i}
+                  className="w-3.5 h-3.5 rounded-full border border-white shadow-xs"
+                  style={{ backgroundColor: hex }}
+                />
+              ))}
+            </div>
+            <ChevronRight size={18} className="text-gray-400" />
+          </div>
+        </button>
+
         <div className="flex items-center justify-between p-3 rounded-2xl">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-gray-50 dark:bg-zinc-800 text-gray-600 dark:text-gray-300 flex items-center justify-center shrink-0">
@@ -654,6 +692,12 @@ export function ProfileClient({
         isOpen={showChangePassword}
         onClose={() => setShowChangePassword(false)}
         isOAuthUser={!profile.hasPasswordAccount}
+      />
+
+      {/* Brand Color Theme Editor Sheet */}
+      <ThemeEditorSheet
+        isOpen={showThemeEditor}
+        onClose={() => setShowThemeEditor(false)}
       />
     </div>
   );

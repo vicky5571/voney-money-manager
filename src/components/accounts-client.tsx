@@ -465,7 +465,7 @@ export function AccountsClient({
   return (
     <div className="p-4 space-y-6 pb-24">
       {/* Top Header Card */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-emerald-500 via-emerald-400 to-teal-300 text-white rounded-3xl p-6 shadow-md">
+      <div className="relative overflow-hidden bg-gradient-to-br from-brand-grad-from via-brand-grad-via to-brand-grad-to text-brand-on-primary rounded-3xl p-6 shadow-md">
         {/* Subtle Light Sheen Overlay */}
         <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.03] to-white/[0.08] pointer-events-none" />
 
@@ -491,7 +491,7 @@ export function AccountsClient({
 
 
         <div className="relative z-10">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-emerald-100">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-brand-on-primary/85">
             Total Balance
           </h2>
           <p className="text-3xl font-extrabold tracking-tight mt-1">

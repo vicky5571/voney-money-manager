@@ -97,7 +97,7 @@ export function FinancialHealthCard({ health, income }: FinancialHealthCardProps
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-500 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-brand-soft text-brand-primary flex items-center justify-center">
               <Sparkles size={16} />
             </div>
             <div>
@@ -108,7 +108,7 @@ export function FinancialHealthCard({ health, income }: FinancialHealthCardProps
           <button
             type="button"
             onClick={() => setShowDetail(true)}
-            className="min-h-[44px] px-2.5 text-xs font-bold text-emerald-500 hover:text-emerald-500 flex items-center gap-0.5 active:scale-95 transition-all"
+            className="min-h-[44px] px-2.5 text-xs font-bold text-brand-primary hover:text-brand-primary-hover flex items-center gap-0.5 active:scale-95 transition-all"
           >
             Insights <ChevronRight size={14} />
           </button>
@@ -382,7 +382,7 @@ export function FinancialHealthCard({ health, income }: FinancialHealthCardProps
               <button
                 type="button"
                 onClick={() => handleSaveTarget(tempTargetPct)}
-                className="flex-1 min-h-[48px] py-3 bg-emerald-500 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                className="flex-1 min-h-[48px] py-3 bg-brand-primary hover:bg-brand-primary-hover text-brand-on-primary rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm"
               >
                 <Check size={16} /> Save Target ({tempTargetPct}%)
               </button>
@@ -418,9 +418,9 @@ export function FinancialHealthCard({ health, income }: FinancialHealthCardProps
             </div>
 
             {/* Score Banner */}
-            <div className="bg-gradient-to-br from-emerald-500 to-emerald-500 text-white rounded-2xl p-5 shadow-sm space-y-2">
+            <div className="bg-gradient-to-br from-brand-grad-from via-brand-grad-via to-brand-grad-to text-brand-on-primary rounded-2xl p-5 shadow-sm space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs uppercase tracking-wider font-bold text-emerald-200">
+                <span className="text-xs uppercase tracking-wider font-bold text-brand-on-primary/80">
                   Overall Score
                 </span>
                 <span
@@ -431,7 +431,7 @@ export function FinancialHealthCard({ health, income }: FinancialHealthCardProps
                 </span>
               </div>
               <p className="text-3xl font-extrabold tracking-tight">{health.score} / 100</p>
-              <p className="text-xs text-emerald-100 leading-relaxed">
+              <p className="text-xs text-brand-on-primary/85 leading-relaxed">
                 Evaluated across savings rate, budget control, runway buffer, and subscription punctuality.
               </p>
             </div>
@@ -528,7 +528,7 @@ export function FinancialHealthCard({ health, income }: FinancialHealthCardProps
             <button
               type="button"
               onClick={() => setShowDetail(false)}
-              className="w-full min-h-[48px] py-3 bg-emerald-500 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all"
+              className="w-full min-h-[48px] py-3 bg-brand-primary hover:bg-brand-primary-hover text-brand-on-primary rounded-xl text-xs font-bold transition-all"
             >
               Close Insights
             </button>

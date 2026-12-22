@@ -94,7 +94,7 @@ export default function ResetPasswordPage() {
   if (isCheckingSession) {
     return (
       <div className="flex flex-col items-center justify-center p-8 space-y-3">
-        <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
+        <Loader2 className="w-8 h-8 animate-spin text-brand-primary" />
         <p className="text-sm text-gray-500 dark:text-gray-400">
           Verifying security session...
         </p>
@@ -106,7 +106,7 @@ export default function ResetPasswordPage() {
     <div className="w-full">
       {/* Brand Header */}
       <div className="flex flex-col items-center text-center mb-8">
-        <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-500 text-white shadow-md shadow-emerald-200 dark:shadow-none mb-3">
+        <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-primary text-brand-on-primary shadow-md mb-3">
           <KeyRound className="w-7 h-7" aria-hidden="true" />
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
@@ -136,7 +136,7 @@ export default function ResetPasswordPage() {
             <div className="pt-3 space-y-2">
               <Link
                 href="/forgot-password"
-                className="w-full h-12 flex items-center justify-center font-semibold bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl shadow-sm transition-all"
+                className="w-full h-12 flex items-center justify-center font-semibold bg-brand-primary hover:bg-brand-primary-hover text-brand-on-primary rounded-xl shadow-sm transition-all"
               >
                 Request New Reset Link
               </Link>
@@ -162,7 +162,7 @@ export default function ResetPasswordPage() {
               </p>
             </div>
             <div className="flex justify-center pt-2">
-              <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
+              <Loader2 className="w-6 h-6 animate-spin text-brand-primary" />
             </div>
           </div>
         ) : (
@@ -202,7 +202,7 @@ export default function ResetPasswordPage() {
                     required
                     autoComplete="new-password"
                     disabled={isLoading}
-                    className="w-full h-12 pl-11 pr-11 rounded-xl border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full h-12 pl-11 pr-11 rounded-xl border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                   />
                   <button
                     type="button"
@@ -243,7 +243,7 @@ export default function ResetPasswordPage() {
                     required
                     autoComplete="new-password"
                     disabled={isLoading}
-                    className="w-full h-12 pl-11 pr-11 rounded-xl border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full h-12 pl-11 pr-11 rounded-xl border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                   />
                   <button
                     type="button"
@@ -266,7 +266,7 @@ export default function ResetPasswordPage() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full h-12 mt-2 flex items-center justify-center font-semibold bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                className="w-full h-12 mt-2 flex items-center justify-center font-semibold bg-brand-primary hover:bg-brand-primary-hover text-brand-on-primary rounded-xl shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-brand-primary focus:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
               >
                 {isLoading ? (
                   <span className="flex items-center gap-2">
@@ -289,7 +289,7 @@ export default function ResetPasswordPage() {
       <div className="text-center mt-6">
         <Link
           href="/login"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-emerald-500 dark:hover:text-emerald-400 transition-colors min-h-[44px]"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-brand-primary transition-colors min-h-[44px]"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Login</span>

@@ -11,6 +11,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { formatCurrency } from '@/lib/utils';
+import { useTheme } from '@/lib/hooks/use-theme';
 import type { BudgetChartDataPoint } from '@/app/actions/budgets';
 
 interface BudgetChartProps {
@@ -56,6 +57,7 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
 }
 
 export function BudgetChart({ data, budgetLimit }: BudgetChartProps) {
+  const { tokens } = useTheme();
   if (!data || data.length === 0) {
     return (
       <div className="h-64 flex items-center justify-center bg-gray-50 rounded-2xl text-gray-400 text-xs">
@@ -142,10 +144,10 @@ export function BudgetChart({ data, budgetLimit }: BudgetChartProps) {
               type="monotone"
               dataKey="actual"
               name="Actual"
-              stroke="#10B981"
+              stroke={tokens.primary}
               strokeWidth={2.5}
               dot={false}
-              activeDot={{ r: 5, fill: '#10B981', stroke: '#FFFFFF', strokeWidth: 2 }}
+              activeDot={{ r: 5, fill: tokens.primary, stroke: '#FFFFFF', strokeWidth: 2 }}
               connectNulls={false}
               isAnimationActive={false}
             />

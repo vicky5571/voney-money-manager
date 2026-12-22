@@ -55,7 +55,7 @@ export function BalanceCard({
   };
 
   return (
-    <div className="relative w-full max-w-full overflow-hidden bg-gradient-to-br from-emerald-500 via-emerald-400 to-teal-300 rounded-3xl p-5 sm:p-6 text-white shadow-md">
+    <div className="relative w-full max-w-full overflow-hidden bg-gradient-to-br from-brand-grad-from via-brand-grad-via to-brand-grad-to rounded-3xl p-5 sm:p-6 text-brand-on-primary shadow-md">
       {/* Subtle Light Sheen Overlay */}
       <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.03] to-white/[0.08] pointer-events-none" />
 
@@ -84,14 +84,14 @@ export function BalanceCard({
       <div className="relative z-10 space-y-4">
         {/* Top Total Balance Row */}
         <div>
-          <div className="flex items-center justify-between text-emerald-100 text-xs sm:text-sm font-medium mb-1">
+          <div className="flex items-center justify-between text-brand-on-primary/85 text-xs sm:text-sm font-medium mb-1">
             <span className="uppercase text-[11px] tracking-wider font-semibold">
               Total Balance
             </span>
             <button
               type="button"
               onClick={toggleBalance}
-              className="min-h-[44px] min-w-[44px] px-2 py-1 -mr-2 hover:bg-white/10 rounded-xl transition-colors flex items-center gap-1.5 text-xs text-emerald-100 font-medium"
+              className="min-h-[44px] min-w-[44px] px-2 py-1 -mr-2 hover:bg-white/10 rounded-xl transition-colors flex items-center gap-1.5 text-xs text-brand-on-primary/85 font-medium"
               aria-label={showBalance ? "Hide balance" : "Show balance"}
             >
               {showBalance ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -107,10 +107,10 @@ export function BalanceCard({
         {/* Monthly Summary Header with Badge */}
         <div className="pt-1">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-white/90">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-brand-on-primary/90">
               Monthly Cash Flow
             </span>
-            <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/30 shadow-[0_2px_8px_rgba(0,0,0,0.06)] drop-shadow-[0_1px_2px_rgba(0,0,0,0.15)] shrink-0">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-brand-on-primary border border-white/30 shadow-[0_2px_8px_rgba(0,0,0,0.06)] shrink-0">
               This Month
             </span>
           </div>
@@ -123,10 +123,10 @@ export function BalanceCard({
                 <div className="w-2.5 h-2.5 rounded-full bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.9)]" />
               </div>
               <div className="min-w-0 flex-1">
-                <span className="text-[10px] font-semibold text-white/85 block leading-tight uppercase tracking-wider">
+                <span className="text-[10px] font-semibold text-brand-on-primary/85 block leading-tight uppercase tracking-wider">
                   Income
                 </span>
-                <span className="text-xs sm:text-sm font-extrabold truncate block text-white mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
+                <span className="text-xs sm:text-sm font-extrabold truncate block text-brand-on-primary mt-0.5">
                   {maskValue(income)}
                 </span>
               </div>
@@ -138,10 +138,10 @@ export function BalanceCard({
                 <div className="w-2.5 h-2.5 rounded-full bg-red-400 shadow-[0_0_8px_rgba(248,113,113,0.9)]" />
               </div>
               <div className="min-w-0 flex-1">
-                <span className="text-[10px] font-semibold text-white/85 block leading-tight uppercase tracking-wider">
+                <span className="text-[10px] font-semibold text-brand-on-primary/85 block leading-tight uppercase tracking-wider">
                   Expense
                 </span>
-                <span className="text-xs sm:text-sm font-extrabold truncate block text-white mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
+                <span className="text-xs sm:text-sm font-extrabold truncate block text-brand-on-primary mt-0.5">
                   {maskValue(expense)}
                 </span>
               </div>

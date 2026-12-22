@@ -13,6 +13,26 @@
   --border: #e5e7eb;
   --card: #ffffff;
   --card-foreground: #171717;
+
+  /* User-customizable brand surface tokens (default: Emerald Mint) */
+  --brand-primary: #00bc7d;
+  --brand-primary-hover: #00a877;
+  --brand-primary-soft: #ecfdf5;
+  --brand-primary-soft-border: #d1fae5;
+  --brand-on-primary: #ffffff;
+  --brand-grad-from: #00bc7d;
+  --brand-grad-via: #00d492;
+  --brand-grad-to: #46ecd5;
+  --brand-glow-1: #6ff7cc;
+  --brand-glow-2: #44ebcf;
+  --brand-glow-3: #adfa1f;
+  --brand-glow-4: #c8ff5a;
+  --brand-glow-5: #89f5a0;
+  --brand-glow-6: #37d8c5;
+  --brand-meta-color: #059669;
+  --brand-area-mid: #059669;
+  --brand-ring-ref: #6ee7b7;
+  --brand-ring-cursor: #a7f3d0;
 }
 
 @theme inline {
@@ -21,6 +41,14 @@
   --color-primary: var(--primary);
   --color-primary-light: var(--primary-light);
   --color-primary-dark: var(--primary-dark);
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-primary-hover: var(--brand-primary-hover);
+  --color-brand-soft: var(--brand-primary-soft);
+  --color-brand-soft-border: var(--brand-primary-soft-border);
+  --color-brand-on-primary: var(--brand-on-primary);
+  --color-brand-grad-from: var(--brand-grad-from);
+  --color-brand-grad-via: var(--brand-grad-via);
+  --color-brand-grad-to: var(--brand-grad-to);
   --color-success: var(--success);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
@@ -30,6 +58,18 @@
   --color-card-foreground: var(--card-foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+/* Native modal dialog scroll containment & backdrop */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(0 0 0 / 0.5);
+  backdrop-filter: blur(2px);
 }
 
 body {

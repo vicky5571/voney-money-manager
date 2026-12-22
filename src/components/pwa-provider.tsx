@@ -209,7 +209,7 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
         <div className="fixed bottom-20 left-4 right-4 z-40 max-w-md mx-auto bg-white rounded-2xl p-4 shadow-xl border border-emerald-100 animate-in slide-in-from-bottom duration-300">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-500 text-white flex items-center justify-center font-extrabold text-base shadow-sm shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-grad-from to-brand-grad-to text-brand-on-primary flex items-center justify-center font-extrabold text-base shadow-sm shrink-0">
                 V
               </div>
               <div>
@@ -254,7 +254,7 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={handleInstallClick}
-                className="flex-1 min-h-[44px] py-2 bg-emerald-500 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+                className="flex-1 min-h-[44px] py-2 bg-brand-primary hover:bg-brand-primary-hover text-brand-on-primary rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
               >
                 <Download size={14} /> Install App
               </button>
